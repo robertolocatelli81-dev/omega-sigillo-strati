@@ -39,11 +39,24 @@ class TestCLI(unittest.TestCase):
 
     def test_private_file_permissions(self):
         if os.name == "nt":
-            r = subprocess.run(["icacls", self._p("k.json")], capture_output=True, text=True)
+            r = subprocess.run(["icacls", self._p("k.json")], capture_output=True, text=True, errors="replace")
             self.assertNotIn("Everyone", r.stdout)
             self.assertNotIn("BUILTIN\\Users", r.stdout)
+            self.assertNotIn("(I)", r.stdout)       # nothing inherited from the folder
         else:
             self.assertEqual(stat.S_IMODE(os.stat(self._p("k.json")).st_mode), 0o600)
+
+    def test_private_file_acl_ignores_username(self):
+        """USERNAME is the environment's: with USERNAME=Everyone the key was granted to Everyone (before 2026-12-12)."""
+        if os.name != "nt":
+            self.skipTest("Windows ACL; on POSIX the mode is 0600 (test_private_file_permissions)")
+        k = self._p("k_env.json")
+        r = subprocess.run([sys.executable, "-m", "sigillo_strati.cli", "keygen", "--profile", "base", "--out", k,
+                            "--public", self._p("pub_env.json")], capture_output=True, env=dict(ENV, USERNAME="Everyone"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        acl = subprocess.run(["icacls", k], capture_output=True, text=True, errors="replace").stdout
+        self.assertNotIn("Everyone", acl)
+        self.assertNotIn("(I)", acl)
 
     def test_keygen_never_overwrites(self):
         rc, _, err = run("keygen", "--out", self._p("k.json"), "--public", self._p("other.json"))

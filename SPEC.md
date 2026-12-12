@@ -104,7 +104,9 @@ Public keys: `{"format": "oss-public-keys", "version": "0.1.0", "profile": <name
 Private keys: `{"format": "oss-private-keys", "version": "0.1.0", "profile": <name>, "keys": {<alg name>: <b64url>}}`
 with Ed25519: the 32-byte private key; ML-DSA: the 32-byte seed (FIPS 204 `xi`); SLH-DSA: the 64-byte FIPS 205
 private key `SK.seed || SK.prf || PK.seed || PK.root` (the root is recomputed and must match).
-Private files are written with mode 0600 (POSIX). A seal never contains private key bytes.
+Private files are written with mode 0600 (POSIX); on Windows, while the file is still empty, its inherited entries
+are removed and full control is granted to OWNER RIGHTS (S-1-3-4), SYSTEM and Administrators only, never to an
+account named by the environment. A seal never contains private key bytes.
 
 Wrong member, type, length, encoding, profile or algorithm: `BAD_KEYS` with the reason in the text. An Ed25519 public
 key whose y is not canonical (y >= 2^255 - 19) or whose point has order 1, 2, 4 or 8 is `BAD_KEYS`: under such a key a

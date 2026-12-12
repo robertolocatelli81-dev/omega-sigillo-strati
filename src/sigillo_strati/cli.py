@@ -51,13 +51,18 @@ def _read(path: str) -> bytes:
 def _write_private(path: str, text: str) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
+        if os.name == "nt":
+            # Windows equivalent of mode 0600, set while the file is still empty: inheritance removed, full control to
+            # the file's owner (OWNER RIGHTS, S-1-3-4), SYSTEM and Administrators, the set CPython 3.13 applies for
+            # mode 0o700 (as omega-evidence 0.14.1). Never USERNAME: the environment can name another account.
+            r = subprocess.run(["icacls", path, "/inheritance:r", "/grant:r", "*S-1-3-4:F", "*S-1-5-18:F",
+                                "*S-1-5-32-544:F"], capture_output=True, text=True, errors="replace")
+            if r.returncode != 0:
+                f.close()
+                os.remove(path)
+                raise _Fail(EXIT_NOT_EXECUTABLE,
+                            f"cannot restrict the private key file ACL: {(r.stdout + r.stderr).strip()[-200:]}")
         f.write(text + "\n")
-    if os.name == "nt":   # Windows equivalent of mode 0600: drop inherited ACEs, grant only the current user
-        user = os.environ.get("USERNAME", "")
-        r = subprocess.run(["icacls", path, "/inheritance:r", "/grant:r", f"{user}:F"], capture_output=True, text=True)
-        if r.returncode != 0 or not user:
-            os.remove(path)
-            raise _Fail(EXIT_NOT_EXECUTABLE, f"cannot restrict the private key file ACL: {r.stderr.strip()[:200]}")
 
 
 def _write(path: str, data: bytes, force: bool) -> None:
