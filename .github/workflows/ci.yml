@@ -1,6 +1,8 @@
 # CI of omega-sigillo-strati. Runs on push to ANY branch and on pull requests.
 name: ci
 on:
+  schedule:   # self-updating: every week, also without a push, so a new runner image, Python or dependency
+    - cron: "29 5 * * 4"   # that breaks the suite turns the run red by itself (Roberto's rule, 2026-12-12)
   push:
     branches: ["**"]
   pull_request:
@@ -62,16 +64,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: liboqs 0.16.0 from source, hash checked (shared library, nothing else)
+      - name: liboqs 0.17.0 from source, hash checked (shared library, nothing else)
         shell: bash
         run: |
-          curl -sSfL -o oqs.tgz https://github.com/open-quantum-safe/liboqs/archive/refs/tags/0.16.0.tar.gz
-          python -c "import hashlib,sys; h=hashlib.sha256(open('oqs.tgz','rb').read()).hexdigest(); print(h); sys.exit(h!='162d5b510518ee5f285f82fa1f16402a885176e818bf1b1a4c3c91c9a2f01eae')"
+          curl -sSfL -o oqs.tgz https://github.com/open-quantum-safe/liboqs/archive/refs/tags/0.17.0.tar.gz
+          python -c "import hashlib,sys; h=hashlib.sha256(open('oqs.tgz','rb').read()).hexdigest(); print(h); sys.exit(h!='1f80061524a1db057e18197492cb5dc7aeea6210d24050fb314e2c94c22e11e7')"
           tar xzf oqs.tgz
-          # Windows: liboqs's own toolchain file, and the byte-order macros MSVC lacks. Without them SLH-DSA tests
-          # "__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__" as 0 == 0 and computes wrong signatures (seen here 2026-12-12).
+          # Windows: liboqs's own toolchain file, and the byte-order macros MSVC lacks. Without them the SLH-DSA of 0.16.0
+          # tested "__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__" as 0 == 0 and computed wrong signatures (seen here 2026-12-12);
+          # 0.17.0 assumes little-endian under MSVC by itself. Kept: the NIST answer gate checks any build anyway.
           # absolute path: CMake reads a relative toolchain path from the build folder, not from here
-          W=(); T="$(cygpath -m "$PWD" 2>/dev/null || echo "$PWD")/liboqs-0.16.0/.CMake"
+          W=(); T="$(cygpath -m "$PWD" 2>/dev/null || echo "$PWD")/liboqs-0.17.0/.CMake"
           case "$RUNNER_OS-$RUNNER_ARCH" in
             Windows-X64) W=(--toolchain "$T/toolchain_windows_amd64.cmake") ;;
             Windows-ARM64) W=(--toolchain "$T/toolchain_windows_arm64.cmake"
@@ -79,7 +82,7 @@ jobs:
             # /DWIN32 /D_WINDOWS: the MSVC defaults that CMAKE_C_FLAGS replaces; without WIN32 sha2_armv8.c includes
             # arm_acle.h, which MSVC does not have (seen 2026-12-12)
           esac
-          cmake -S liboqs-0.16.0 -B oqsb "${W[@]}" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
+          cmake -S liboqs-0.17.0 -B oqsb "${W[@]}" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
                 -DOQS_USE_OPENSSL=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/oqs" -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build oqsb --config Release --parallel 4
           cmake --install oqsb --config Release

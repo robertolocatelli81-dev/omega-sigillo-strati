@@ -126,8 +126,8 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 - Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) are verified by an
   **independent verifier in JavaScript** (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 26 of 26
   expectations met, including the SLH-DSA layer produced by a different SLH-DSA implementation.
-- Run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa, and
-  Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is written for every push to
+- Run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
+  Python 3.11 with liboqs 0.17.0 (the version the CI builds) and slh-dsa, and Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is written for every push to
   any branch: Linux x64/ARM, macOS ARM/Intel, Windows x64/ARM, Python 3.10–3.14, with and without the optional
   part, and liboqs built from source on each of those systems (job `veloce`). **It has not yet completed green.** Its
   last run that executed (2026-12-12, commit c2952d4) was red on every `lungo` job (a skip filter), on liboqs for
@@ -147,6 +147,9 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   Before a liboqs is used it must verify one NIST answer and refuse its tampered copy: a liboqs 0.16.0 built on Windows
   without its toolchain file computes SLH-DSA with the wrong byte order (it refuses valid NIST signatures and even its
   own); such a library is not used (auto falls back to pure Python; forced liboqs gives `BACKEND_UNAVAILABLE`).
+  liboqs 0.17.0 assumes little-endian under MSVC by itself; the check stays, for any build.
+  A signature that is not 7856 bytes long is refused before liboqs sees it (liboqs 0.16.0 read out of bounds on a
+  short SLH-DSA signature, fixed in 0.17.0, its PR #2587).
 - The "hash broken" rows are simulations (a 16-bit truncation of the prehash) of the composite and of the §15 model
   only, not an attack on SHA-2; nothing in LBS was weakened (note ² above).
 - Times come from one machine and one run of the bench.

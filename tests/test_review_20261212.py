@@ -237,6 +237,17 @@ class TestLoading(unittest.TestCase):
             for pk in (PK[:31], b"", PK + b"\x00"):
                 self.assertIs(C.verify1(SLH, pk, MSG, SIG, CTX), False, len(pk))
 
+    def test_signature_of_another_length_never_reaches_the_library(self):
+        """liboqs 0.16.0 read out of bounds on a short SLH-DSA signature (fixed in 0.17.0, PR #2587): the length is
+        checked here first, so no signature but one of 7856 bytes reaches it."""
+        if not HAVE_LIBOQS:
+            raise unittest.SkipTest("needs liboqs")
+        from sigillo_strati._slh_kat import CTX, MSG, PK, SIG
+        with mock.patch.dict(os.environ, {"OSS_SLH_BACKEND": "liboqs"}), \
+                mock.patch.object(C, "_oqs_verify", side_effect=AssertionError("called")):
+            for sig in (b"", SIG[:1], SIG[:7855], SIG + b"\x00", SIG[:16]):
+                self.assertIs(C.verify1(SLH, PK, MSG, sig, CTX), False, len(sig))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,8 @@ This product uses, without copying their code into this repository:
 - liboqs (https://github.com/open-quantum-safe/liboqs), MIT, Copyright (c) 2016-2024 The Open Quantum Safe project
   authors; its SLH-DSA code is slhdsa-c (PQ Code Package), Apache-2.0 OR ISC OR MIT. OPTIONAL: a shared library the
   user installs, opened through ctypes; not distributed here. Licences read on 2026-12-12 (LICENSE.txt and SPDX lines
-  of the 0.16.0 source, sha256 162d5b510518ee5f285f82fa1f16402a885176e818bf1b1a4c3c91c9a2f01eae).
+  of the 0.16.0 source, sha256 162d5b510518ee5f285f82fa1f16402a885176e818bf1b1a4c3c91c9a2f01eae, and of the 0.17.0
+  source, sha256 1f80061524a1db057e18197492cb5dc7aeea6210d24050fb314e2c94c22e11e7, which the CI builds).
 - NIST ACVP-Server test vectors (https://github.com/usnistgov/ACVP-Server, commit c719d09ba78c): an extract is in
   vectors/nist-acvp-slh-dsa-sha2-128s.json, and one of its cases in src/sigillo_strati/_slh_kat.py. Source: National
   Institute of Standards and Technology. Modified on 2026-12-12: only SLH-DSA-SHA2-128s kept, and for sigGen/sigVer
