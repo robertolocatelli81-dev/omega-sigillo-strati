@@ -70,10 +70,11 @@ jobs:
           tar xzf oqs.tgz
           # Windows: liboqs's own toolchain file, and the byte-order macros MSVC lacks. Without them SLH-DSA tests
           # "__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__" as 0 == 0 and computes wrong signatures (seen here 2026-12-12).
-          W=()
+          # absolute path: CMake reads a relative toolchain path from the build folder, not from here
+          W=(); T="$(cygpath -m "$PWD" 2>/dev/null || echo "$PWD")/liboqs-0.16.0/.CMake"
           case "$RUNNER_OS-$RUNNER_ARCH" in
-            Windows-X64) W=(--toolchain liboqs-0.16.0/.CMake/toolchain_windows_amd64.cmake) ;;
-            Windows-ARM64) W=(--toolchain liboqs-0.16.0/.CMake/toolchain_windows_arm64.cmake
+            Windows-X64) W=(--toolchain "$T/toolchain_windows_amd64.cmake") ;;
+            Windows-ARM64) W=(--toolchain "$T/toolchain_windows_arm64.cmake"
                               "-DCMAKE_C_FLAGS=-D__ORDER_LITTLE_ENDIAN__=1234 -D__ORDER_BIG_ENDIAN__=4321 -D__BYTE_ORDER__=1234") ;;
           esac
           cmake -S liboqs-0.16.0 -B oqsb "${W[@]}" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
