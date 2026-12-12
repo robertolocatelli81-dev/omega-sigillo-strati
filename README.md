@@ -115,8 +115,8 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 
 ## What is verified, and how
 
-- 110 Python tests with both SLH-DSA backends (108 without liboqs, 7 of them skipped; 104 without any SLH-DSA
-  backend, 11 of them skipped), unit + generative (every truncation, every value of every header byte, random bit
+- 112 Python tests with both SLH-DSA backends, 1 of them skipped (the Windows ACL test) (110 without liboqs, 9 of
+  them skipped; 106 without any SLH-DSA backend, 13 of them skipped; counted 2026-12-12), unit + generative (every truncation, every value of every header byte, random bit
   flips, layer removal/duplication/swap/transplant, key substitution, profile downgrade, key-file mutations at every level,
   JWS/COSE structure mutations, CBOR round trips). Mutation run: **30 of 30 mutants killed** (`tools/mutants.py`,
   result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51 more mutants by hand: the 9 that survived

@@ -1,0 +1,54 @@
+{
+  "format": "omega-sources/1",
+  "sources": [
+    {
+      "id": "liboqs",
+      "kind": "github-release",
+      "ref": "open-quantum-safe/liboqs",
+      "pinned": "0.17.0",
+      "why": "the C SLH-DSA backend the CI builds (.github/workflows/ci.yml, tarball sha256 pinned there)"
+    },
+    {
+      "id": "nist-acvp-slh-dsa-keygen",
+      "kind": "github-commit",
+      "ref": "usnistgov/ACVP-Server@master:gen-val/json-files/SLH-DSA-keyGen-FIPS205/internalProjection.json",
+      "pinned": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+      "why": "extract in vectors/nist-acvp-slh-dsa-sha2-128s.json and the KAT in src/sigillo_strati/_slh_kat.py"
+    },
+    {
+      "id": "nist-acvp-slh-dsa-siggen",
+      "kind": "github-commit",
+      "ref": "usnistgov/ACVP-Server@master:gen-val/json-files/SLH-DSA-sigGen-FIPS205/internalProjection.json",
+      "pinned": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+      "why": "extract in vectors/nist-acvp-slh-dsa-sha2-128s.json and the KAT in src/sigillo_strati/_slh_kat.py"
+    },
+    {
+      "id": "nist-acvp-slh-dsa-sigver",
+      "kind": "github-commit",
+      "ref": "usnistgov/ACVP-Server@master:gen-val/json-files/SLH-DSA-sigVer-FIPS205/internalProjection.json",
+      "pinned": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+      "why": "extract in vectors/nist-acvp-slh-dsa-sha2-128s.json and the KAT in src/sigillo_strati/_slh_kat.py"
+    },
+    {
+      "id": "slh-dsa",
+      "kind": "pypi",
+      "ref": "slh-dsa",
+      "pinned": "0.2.5",
+      "why": "pure-Python SLH-DSA, extra lungo (pyproject.toml pins ==0.2.5)"
+    },
+    {
+      "id": "cose-slh-dsa",
+      "kind": "ietf-draft",
+      "ref": "draft-ietf-cose-sphincs-plus",
+      "pinned": "11 Active",
+      "why": "COSE algorithm numbers for SLH-DSA, not assigned yet (SPEC section 9 table)"
+    },
+    {
+      "id": "omega-nucleo-fonti",
+      "kind": "github-commit",
+      "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
+      "pinned": "58268c0b80fc66f3bd18c433619b5de7e36a5261",
+      "why": "this check itself (.github/workflows/sources-drift.yml checks out fonti.py at this commit)"
+    }
+  ]
+}
