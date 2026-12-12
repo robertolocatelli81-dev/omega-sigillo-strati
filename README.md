@@ -1,0 +1,158 @@
+# omega-sigillo-strati
+
+**Problem:** a signature made today with one algorithm stops protecting your data the day that algorithm breaks — a
+curve falls to a quantum computer, a lattice scheme falls to a new attack. Two signatures side by side do not fix it if
+an attacker can strip one, swap a key, or relabel the bundle as a weaker one.
+
+This repository is a **layered bound seal (LBS)** over data: 2 or 3 independent signatures of different families
+(Ed25519, ML-DSA, SLH-DSA), each in its own field, all over bytes bound to **every** public key, every algorithm id and
+the profile. Valid only if **every** layer verifies. Specification: [SPEC.md](SPEC.md) v0.1.0 (closed by construction).
+
+## Demo (30 seconds)
+
+```bash
+pip install .                      # needs only "cryptography" (>= 48); for the SLH-DSA profile: liboqs (C) or ".[lungo]"
+sigillo keygen --profile base --out keys.json --public pub.json
+echo "invoice 42, total 100.00 EUR" > invoice.txt
+sigillo sign   --keys keys.json --in invoice.txt --out invoice.oss
+sigillo verify --public pub.json --in invoice.txt --seal invoice.oss      # VALID [OK] ... exit 0
+echo "invoice 42, total 900.00 EUR" > invoice.txt
+sigillo verify --public pub.json --in invoice.txt --seal invoice.oss      # NOT VALID [LAYER_INVALID] ... exit 1
+```
+
+Same seal in standard containers: `sigillo sign --format jws` (RFC 7515 JSON General Serialization, two signatures)
+or `--format cose` (RFC 9052 COSE_Sign, tag 98). `verify` detects the format.
+
+In Python:
+
+```python
+from sigillo_strati import generate, sign, verify
+keys = generate("base")
+seal = sign(data, keys)
+r = verify(data, seal, keys.public)      # r.ok, r.profile, r.layers, r.code, r.reason
+```
+
+Exit codes: 0 valid, 1 not valid, 2 malformed input, 74 check not executable (optional SLH-DSA library missing, a
+`cryptography` without ML-DSA, a file that exists but cannot be read or written, or any other failure such as out of
+memory: a crash is never reported as "not valid").
+
+## Profiles
+
+| profile | layers | seal bytes | still unforgeable if (measured, bench) |
+|---|---|---:|---|
+| `base` | Ed25519 + ML-DSA-44 | 2 496 | curves fall, or lattices fall |
+| `medio` | Ed25519 + ML-DSA-65 | 3 385 | curves fall, or lattices fall |
+| `lungo` | Ed25519 + ML-DSA-65 + SLH-DSA-SHA2-128s | 11 244 | curves **and** lattices fall (the hash-based layer holds) |
+
+## Bench (measured 2026-12-12, `bench/bench.py` → `bench/results.json`)
+
+One x86_64 machine, Python 3.11.2, cryptography 51.0.1; times are medians of 300 (single algorithms), 100 (combined) or,
+with SLH-DSA, 3 signing and 5 verification runs (10 with liboqs 0.16.0, generic build), message 1 KiB; p25–p75 in `results.json`. Each verifier passed a positive control first (valid
+accepted, tampered refused).
+
+| scheme | public key B | signature B | sign ms | verify ms |
+|---|---:|---:|---:|---:|
+| ECDSA P-256 | 65 | 71 | 0.039 | 0.100 |
+| ECDSA P-384 | 97 | 103 | 0.563 | 1.32 |
+| Ed25519 | 32 | 64 | 0.036 | 0.109 |
+| ML-DSA-44 | 1 312 | 2 420 | 0.188 | 0.070 |
+| ML-DSA-65 | 1 952 | 3 309 | 0.271 | 0.103 |
+| ML-DSA-87 | 2 592 | 4 627 | 0.418 | 0.173 |
+| SLH-DSA-SHA2-128s (pure Python) | 32 | 7 856 | 3 287 | 3.38 |
+| SLH-DSA-SHA2-128f (pure Python) | 32 | 17 088 | 151 | 9.34 |
+| Composite RFC 10073 MLDSA65-ECDSA-P384 (cryptovalid) | 2 049 | 3 413 | 5.13 ¹ | 1.50 |
+| Composite RFC 10073 MLDSA65-Ed25519 | 1 984 | 3 373 | 0.409 | 0.233 |
+| cryptovalid SPEC §15 two-field hybrid Ed25519+ML-DSA-65 | 1 984 | 3 373 | 0.355 | 0.209 |
+| **LBS base** | 1 344 | 2 496 | 0.572 ¹ | 0.290 |
+| **LBS medio** | 1 984 | 3 385 | 0.787 ¹ | 0.335 |
+| **LBS lungo** (SLH-DSA pure Python) | 2 016 | 11 244 | 3 275 ¹ | 3.66 |
+| SLH-DSA-SHA2-128s (liboqs C) | 32 | 7 856 | 562 | 0.558 |
+| **LBS lungo** (SLH-DSA liboqs) | 2 016 | 11 244 | 565 ¹ | 0.913 |
+
+¹ includes the verification the signer runs before returning the seal.
+
+1 MiB message (median ms, sign / verify): Composite MLDSA65-Ed25519 2.03 / 1.84; LBS medio 16.82 / 8.08;
+LBS base 16.60 / 7.92. LBS signs the data in full with each algorithm (no shared prehash): on large data it is slower.
+
+Attacks run against each verifier (the attacker holds the private key of the broken family and forges on new data):
+
+| attack | single alg | composite RFC 10073 | §15 two fields | LBS base/medio | LBS lungo |
+|---|---|---|---|---|---|
+| curve broken | accepted (Ed25519, P-384) | refused | refused if PQ pinned; accepted if not, as its SPEC §15 rule 4 states | refused | refused |
+| lattice broken | accepted (ML-DSA-65) | refused | refused | refused | refused |
+| curve **and** lattice broken | — | **accepted** | — | **accepted** | refused |
+| one layer stripped and relabelled to a lower profile | — | n/a | accepted without pin (stated, §15 rule 4) | n/a | refused |
+| a component used alone as a signature of the data | — | refused | accepted without pin (stated, §15 rule 4) | refused | refused |
+| shared message prehash collision-broken (16-bit simulation) | — | **accepted** (SHA-512 prehash) | **accepted** (SHA-256 self_hash) | not simulated ² | not simulated ² |
+
+The §15 column is a model written from cryptovalid's SPEC §15 text, not its verifier; that SPEC already states (rule 4)
+that a removed post-quantum signature is refused only by the verifier's pin or by a pack manifest that claims it. These
+rows restate a documented design choice of cryptovalid, not a defect found here.
+
+² LBS has no shared prehash, so the bench had nothing to weaken: the LBS row is the colliding pair checked with the real
+hashes, the same as the composite's control row. Why LBS resists a collision attack on SHA-512 is by design, not measured:
+its Ed25519 layer hashes the signer's fresh `R` before the data (RFC 8032), so a collision found in advance does not
+move it. Its ML-DSA layer hashes a public prefix and the data (FIPS 204 `mu`, SHAKE256): a SHAKE256 collision would
+move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lungo`) would stand.
+
+## Verdict per profile (only what the numbers above say)
+
+- **LBS base vs composite:** RFC 10073 also defines `id-MLDSA44-Ed25519-SHA512` (read 2026-12-11); by the RFC's
+  encoding (`mldsaSig || tradSig`) its signature is 2 420 + 64 = 2 484 B, 12 B less than LBS base. Not run here
+  (cryptovalid verifies only the ML-DSA-65/87 composites), so no time comparison for that pair. Same break
+  resistance for one family.
+- **LBS medio vs composite MLDSA65-Ed25519 (same two algorithms):** 12 bytes larger (format header), slower
+  (above); no shared prehash whose collision moves both layers (by design, ² above: the simulation was run on the
+  composite only); **wins** on carriage: JWS and COSE have registered
+  identifiers for its layers (RFC 9864, RFC 9964), none exist for composite signatures in the IANA JOSE/COSE registries
+  read 2026-12-11. **Loses** on standardisation: RFC 10073 is an IETF Proposed Standard, LBS is a format of this
+  repository.
+- **LBS lungo:** the only scheme measured here that refuses forgery when curves and lattices both fall; it costs 11 244
+  B and 565 ms to sign with liboqs (3 275 ms with the pure-Python library). No JOSE/COSE identifier exists for SLH-DSA yet, so
+  `lungo` is native format only.
+- **vs the §15 two-field hybrid:** same bytes and speed class; LBS refuses stripping and component reuse by
+  construction; §15 does it when the verifier pins the PQ key or a manifest claims it, as its rule 4 states.
+
+## What is verified, and how
+
+- 110 Python tests with both SLH-DSA backends (108 without liboqs, 7 of them skipped; 104 without any SLH-DSA
+  backend, 11 of them skipped), unit + generative (every truncation, every value of every header byte, random bit
+  flips, layer removal/duplication/swap/transplant, key substitution, profile downgrade, key-file mutations at every level,
+  JWS/COSE structure mutations, CBOR round trips). Mutation run: **30 of 30 mutants killed** (`tools/mutants.py`,
+  result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51 more mutants by hand: the 9 that survived
+  for lack of a test now have one (`tests/test_review_20261211.py`), 3 are equivalent; the review of 2026-12-12 ran
+  30 more on the liboqs lines and on its own fixes: the 9 that survived now have a test
+  (`tests/test_review_20261212.py`), none is left alive.
+- Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) are verified by an
+  **independent verifier in JavaScript** (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 26 of 26
+  expectations met, including the SLH-DSA layer produced by a different SLH-DSA implementation.
+- Run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa, and
+  Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is written for every push to
+  any branch: Linux x64/ARM, macOS ARM/Intel, Windows x64/ARM, Python 3.10–3.14, with and without the optional
+  part, and liboqs built from source on each of those systems (job `veloce`). **It has not yet completed green.** Its
+  last run that executed (2026-12-12, commit c2952d4) was red on every `lungo` job (a skip filter), on liboqs for
+  Windows x64 (SLH-DSA computed with the wrong byte order) and on the liboqs build for Windows ARM64, and its macOS
+  ARM jobs did not start. The fixes for those are in this version and have not run in CI yet.
+
+## Limits
+
+- Not a standard; nothing else reads the native format. The JWS/COSE forms carry a critical `oss` header: generic
+  JOSE/COSE libraries reject it unless told to accept it, by design (the binding must not be dropped silently).
+- SLH-DSA (profile `lungo`) runs on liboqs (C, MIT; its SLH-DSA code is slhdsa-c of PQ Code Package, whose upstream
+  maintenance liboqs lists as "Best effort", OQS support tier 3) when its shared library is found (`OSS_LIBOQS` =
+  path, or the system search), else on `slh-dsa` 0.2.5 (pure Python, LGPL-3.0-or-later, slow). `OSS_SLH_BACKEND=liboqs|pure` forces one. Neither is claimed
+  constant-time here. Both pass the NIST ACVP vectors of SLH-DSA-SHA2-128s kept in `vectors/` (keyGen 10, sigGen 14,
+  sigVer 14; on liboqs, keyGen by feeding the NIST seeds as its randomness) and verify each other's seals; the
+  library is opened with ctypes, never downloaded or built by this package (the liboqs-python binding would fetch and build liboqs at import when it is missing, so it is not used).
+  Before a liboqs is used it must verify one NIST answer and refuse its tampered copy: a liboqs 0.16.0 built on Windows
+  without its toolchain file computes SLH-DSA with the wrong byte order (it refuses valid NIST signatures and even its
+  own); such a library is not used (auto falls back to pure Python; forced liboqs gives `BACKEND_UNAVAILABLE`).
+- The "hash broken" rows are simulations (a 16-bit truncation of the prehash) of the composite and of the §15 model
+  only, not an attack on SHA-2; nothing in LBS was weakened (note ² above).
+- Times come from one machine and one run of the bench.
+- A seal signs data only. It refuses to sign certificates, certificate requests, public keys, JWKs, OpenSSH keys and
+  certificates and its own key files in the forms SPEC §1.1 lists; other forms are not recognised (SPEC §1.1 rule 4),
+  and ordinary text that quotes a PEM header line in its first 64 KiB is refused.
+- No key management, revocation or timestamp: the verifier must pin the right public keys.
+
+Licence: Apache-2.0 (see LICENSE, NOTICE).

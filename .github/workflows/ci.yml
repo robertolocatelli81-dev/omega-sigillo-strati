@@ -1,0 +1,163 @@
+# CI of omega-sigillo-strati. Runs on push to ANY branch and on pull requests.
+name: ci
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests ${{ matrix.os }} py${{ matrix.python-version }} ${{ matrix.extra }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]   # from the declared floor (>=3.10) to the newest
+        extra: [core, lungo]   # without and with the optional SLH-DSA part
+        include:   # macOS 15 and macOS on Intel, Windows on ARM64: oldest and newest Python that have a build there
+          - {os: macos-15, python-version: "3.10", extra: lungo}
+          - {os: macos-15-intel, python-version: "3.10", extra: lungo}
+          - {os: macos-15-intel, python-version: "3.14", extra: core}
+          - {os: windows-11-arm, python-version: "3.11", extra: lungo}
+          - {os: windows-11-arm, python-version: "3.14", extra: core}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: install (core = cryptography only)
+        shell: bash
+        run: python -m pip install "${{ matrix.extra == 'lungo' && '.[lungo]' || '.' }}"
+      - name: the optional part is present exactly when asked
+        shell: bash
+        run: |
+          if [ "${{ matrix.extra }}" = lungo ]; then python -c "import slhdsa"; else ! python -c "import slhdsa"; fi
+      - name: tests (a missing optional backend is a failure in the lungo job, never a skip)
+        shell: bash
+        env:
+          OSS_REQUIRE_SLH: ${{ matrix.extra == 'lungo' && '1' || '0' }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          python -m unittest discover -s tests -v 2>&1 | tee test.log
+          grep -E "^Ran [0-9]+ tests" test.log
+          # lungo jobs have no liboqs: the crossed liboqs/pure tests are the only skip allowed (they run in "veloce")
+          if [ "${{ matrix.extra }}" = lungo ]; then ! grep -E "skipped|SKIP" test.log | grep -v "needs liboqs\|needs both liboqs and slh-dsa\|^OK (skipped="; fi
+
+  veloce:
+    name: liboqs ${{ matrix.os }} py${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
+        python-version: ["3.14"]
+        include:
+          - {os: ubuntu-latest, python-version: "3.10"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: liboqs 0.16.0 from source, hash checked (shared library, nothing else)
+        shell: bash
+        run: |
+          curl -sSfL -o oqs.tgz https://github.com/open-quantum-safe/liboqs/archive/refs/tags/0.16.0.tar.gz
+          python -c "import hashlib,sys; h=hashlib.sha256(open('oqs.tgz','rb').read()).hexdigest(); print(h); sys.exit(h!='162d5b510518ee5f285f82fa1f16402a885176e818bf1b1a4c3c91c9a2f01eae')"
+          tar xzf oqs.tgz
+          # Windows: liboqs's own toolchain file, and the byte-order macros MSVC lacks. Without them SLH-DSA tests
+          # "__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__" as 0 == 0 and computes wrong signatures (seen here 2026-12-12).
+          W=()
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64) W=(--toolchain liboqs-0.16.0/.CMake/toolchain_windows_amd64.cmake) ;;
+            Windows-ARM64) W=(--toolchain liboqs-0.16.0/.CMake/toolchain_windows_arm64.cmake
+                              "-DCMAKE_C_FLAGS=-D__ORDER_LITTLE_ENDIAN__=1234 -D__ORDER_BIG_ENDIAN__=4321 -D__BYTE_ORDER__=1234") ;;
+          esac
+          cmake -S liboqs-0.16.0 -B oqsb "${W[@]}" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
+                -DOQS_USE_OPENSSL=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/oqs" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build oqsb --config Release --parallel 4
+          cmake --install oqsb --config Release
+          case "$RUNNER_OS" in
+            Linux) L="$RUNNER_TEMP/oqs/lib/liboqs.so" ;;
+            macOS) L="$RUNNER_TEMP/oqs/lib/liboqs.dylib" ;;
+            Windows) L="$(cygpath -w "$RUNNER_TEMP/oqs/bin/oqs.dll")" ;;
+          esac
+          ls -la "$(dirname "$(cygpath -u "$L" 2>/dev/null || echo "$L")")"
+          echo "OSS_LIBOQS=$L" >> "$GITHUB_ENV"
+      - name: install with the pure backend too (so the two are crossed)
+        shell: bash
+        run: python -m pip install ".[lungo]"
+      - name: tests (liboqs and slh-dsa both required here; a skip is a failure)
+        shell: bash
+        env:
+          OSS_REQUIRE_LIBOQS: "1"
+          OSS_REQUIRE_SLH: "1"
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
+          python -c "from sigillo_strati import core as C; k, _ = C._slh_backend(); print(k); assert k == 'liboqs'"
+          python -m unittest discover -s tests -v 2>&1 | tee test.log
+          grep -E "^Ran [0-9]+ tests" test.log
+          if grep -E "skipped|SKIP" test.log; then exit 1; fi
+          OSS_SLH_BACKEND=pure python -m unittest discover -s tests 2>&1 | tail -3
+
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install ruff
+      - run: ruff check --no-cache --select F,E9 src tests tools bench
+      - name: gitleaks (installed here; whole history)
+        run: |
+          curl -sSfL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          tar xzf gl.tgz gitleaks && ./gitleaks git --redact --exit-code 1 .
+
+  wheel:
+    name: wheel in a clean venv (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - shell: bash
+        run: |
+          python -m pip install build && python -m build --wheel
+          python -m venv "$RUNNER_TEMP/v"
+          V="$RUNNER_TEMP/v/bin"; [ -d "$V" ] || V="$RUNNER_TEMP/v/Scripts"
+          "$V/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$V/sigillo" keygen --profile base --out k.json --public p.json
+          printf 'hello' > d.bin
+          "$V/sigillo" sign --keys k.json --in d.bin --out s.oss
+          "$V/sigillo" verify --public p.json --in d.bin --seal s.oss
+          printf 'hellx' > d2.bin
+          set +e; "$V/sigillo" verify --public p.json --in d2.bin --seal s.oss; rc=$?; set -e
+          test "$rc" = 1
+
+  interop-js:
+    name: independent verifier (Node, noble)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+      - working-directory: interop/js
+        run: npm ci --ignore-scripts && node verify.mjs ../../vectors/oss-0.1.0.json

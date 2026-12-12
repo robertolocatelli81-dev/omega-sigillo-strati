@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omega-sigillo-strati"
+version = "0.1.0"
+description = "Layered bound seal over data: Ed25519 + ML-DSA (+ SLH-DSA), all bound to every public key, valid only if every layer verifies"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+authors = [{ name = "Roberto Locatelli" }]
+dependencies = ["cryptography>=48"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Security :: Cryptography",
+]
+
+[project.optional-dependencies]
+lungo = ["slh-dsa==0.2.5"]
+
+[project.scripts]
+sigillo = "sigillo_strati.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

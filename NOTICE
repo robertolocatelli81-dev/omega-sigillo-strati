@@ -1,0 +1,35 @@
+omega-sigillo-strati
+Copyright 2026 Roberto Locatelli
+
+Licensed under the Apache License, Version 2.0 (LICENSE). The licence choice can be changed by the author.
+
+This product uses, without copying their code into this repository:
+
+- cryptography (https://github.com/pyca/cryptography), Apache-2.0 OR BSD-3-Clause: Ed25519, ML-DSA, X.509 parsing.
+  Runtime dependency. Licence read on 2026-12-11 (PyPI metadata of cryptography 51.0.1).
+- slh-dsa 0.2.5 (https://github.com/colinxu2020/slhdsa), LGPL-3.0-or-later: SLH-DSA (FIPS 205), pure Python.
+  OPTIONAL dependency (extra "lungo"), installed separately by the user, imported unmodified; not distributed here.
+  Licence read on 2026-12-11 (package METADATA).
+- liboqs (https://github.com/open-quantum-safe/liboqs), MIT, Copyright (c) 2016-2024 The Open Quantum Safe project
+  authors; its SLH-DSA code is slhdsa-c (PQ Code Package), Apache-2.0 OR ISC OR MIT. OPTIONAL: a shared library the
+  user installs, opened through ctypes; not distributed here. Licences read on 2026-12-12 (LICENSE.txt and SPDX lines
+  of the 0.16.0 source, sha256 162d5b510518ee5f285f82fa1f16402a885176e818bf1b1a4c3c91c9a2f01eae).
+- NIST ACVP-Server test vectors (https://github.com/usnistgov/ACVP-Server, commit c719d09ba78c): an extract is in
+  vectors/nist-acvp-slh-dsa-sha2-128s.json, and one of its cases in src/sigillo_strati/_slh_kat.py. Source: National
+  Institute of Standards and Technology. Modified on 2026-12-12: only SLH-DSA-SHA2-128s kept, and for sigGen/sigVer
+  only the external pure interface; the file says so. The notice of that repository (README, section "License",
+  commit c719d09ba78c, read 2026-12-12), kept intact as it asks:
+
+    NIST-developed software is provided by NIST as a public service. You may use, copy, and distribute copies of the software in any medium, provided that you keep intact this entire notice. You may improve, modify, and create derivative works of the software or any portion of the software, and you may copy and distribute such modifications or works. Modified works should carry a notice stating that you changed the software and should note the date and nature of any such change. Please explicitly acknowledge the National Institute of Standards and Technology as the source of the software.
+
+    NIST-developed software is expressly provided "AS IS." NIST MAKES NO WARRANTY OF ANY KIND, EXPRESS, IMPLIED, IN FACT, OR ARISING BY OPERATION OF LAW, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND DATA ACCURACY. NIST NEITHER REPRESENTS NOR WARRANTS THAT THE OPERATION OF THE SOFTWARE WILL BE UNINTERRUPTED OR ERROR-FREE, OR THAT ANY DEFECTS WILL BE CORRECTED. NIST DOES NOT WARRANT OR MAKE ANY REPRESENTATIONS REGARDING THE USE OF THE SOFTWARE OR THE RESULTS THEREOF, INCLUDING BUT NOT LIMITED TO THE CORRECTNESS, ACCURACY, RELIABILITY, OR USEFULNESS OF THE SOFTWARE.
+
+    You are solely responsible for determining the appropriateness of using and distributing the software and you assume all risks associated with its use, including but not limited to the risks and costs of program errors, compliance with applicable laws, damage to or loss of data, programs or equipment, and the unavailability or interruption of operation. This software is not intended to be used in any situation where a failure could cause risk of injury or damage to property. The software developed by NIST employees is not subject to copyright protection within the United States.
+- @noble/curves 2.5.0, @noble/hashes 2.5.0, @noble/post-quantum 0.8.0 (https://github.com/paulmillr), MIT,
+  Copyright (c) Paul Miller: used only by the independent verifier in interop/js (installed by npm from the
+  pinned package-lock.json, not committed). Licence read on 2026-12-11 (package LICENSE files).
+
+Standards implemented or cited (texts not copied): FIPS 204 and FIPS 205 (NIST, 13 Aug 2024), RFC 8032, RFC 7515,
+RFC 9052, RFC 8949, RFC 9864, RFC 9964 (IANA identifiers), RFC 10073 (compared against, not implemented here).
+The comparison benchmark (bench/bench.py) imports, read-only and unmodified, cryptovalid_composite.py of the author's
+cryptovalid-opencore (AGPL-3.0); it is not part of this package and is not distributed here.

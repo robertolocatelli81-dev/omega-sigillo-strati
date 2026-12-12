@@ -1,0 +1,2 @@
+C66 bench/bench.py:27 banco di confronto: senza ML-DSA non ha senso e si ferma con un errore visibile; non è un verificatore
+C9 src/sigillo_strati/core.py:484 contenuto non JSON = non è una JWK: la regola di contenuto risponde «non riconosciuto», nessun valore viene sostituito

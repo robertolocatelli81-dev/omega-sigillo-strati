@@ -1,0 +1,13 @@
+{
+  "name": "omega-sigillo-strati-verify-js",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent verifier of omega-sigillo-strati vectors (native, JWS, COSE) with the noble libraries",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": { "test": "node verify.mjs ../../vectors/oss-0.1.0.json" },
+  "dependencies": {
+    "@noble/curves": "2.5.0",
+    "@noble/post-quantum": "0.8.0"
+  }
+}

@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Roberto Locatelli
+"""CLI: documented exit codes 0 / 1 / 2 / 74, private key file permissions, outputs."""
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from _util import ROOT
+
+ENV = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), PYTHONDONTWRITEBYTECODE="1")
+
+
+def run(*args, stdin=None):
+    p = subprocess.run([sys.executable, "-m", "sigillo_strati.cli", *args], capture_output=True, env=ENV, input=stdin)
+    return p.returncode, p.stdout.decode(), p.stderr.decode()
+
+
+class TestCLI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.d = cls.tmp.name
+        with open(cls._p("data.bin"), "wb") as f:
+            f.write(b"invoice 42, total 100.00 EUR\n")
+        rc, out, err = run("keygen", "--profile", "base", "--out", cls._p("k.json"), "--public", cls._p("pub.json"))
+        assert rc == 0, err
+
+    @classmethod
+    def _p(cls, name):
+        return os.path.join(cls.d, name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_private_file_permissions(self):
+        if os.name == "nt":
+            r = subprocess.run(["icacls", self._p("k.json")], capture_output=True, text=True)
+            self.assertNotIn("Everyone", r.stdout)
+            self.assertNotIn("BUILTIN\\Users", r.stdout)
+        else:
+            self.assertEqual(stat.S_IMODE(os.stat(self._p("k.json")).st_mode), 0o600)
+
+    def test_keygen_never_overwrites(self):
+        rc, _, err = run("keygen", "--out", self._p("k.json"), "--public", self._p("other.json"))
+        self.assertEqual(rc, 2)
+        self.assertIn("refusing to overwrite", err)
+
+    def test_sign_verify_all_formats(self):
+        for fmt in ("native", "jws", "cose"):
+            seal = self._p(f"s.{fmt}")
+            rc, out, err = run("sign", "--keys", self._p("k.json"), "--in", self._p("data.bin"), "--out", seal,
+                               "--format", fmt, "--force")
+            self.assertEqual(rc, 0, err)
+            rc, out, _ = run("verify", "--public", self._p("pub.json"), "--in", self._p("data.bin"), "--seal", seal)
+            self.assertEqual(rc, 0, out)
+            self.assertTrue(out.startswith("VALID [OK] profile=base"), out)
+            rc, out, _ = run("verify", "--public", self._p("pub.json"), "--in", self._p("data.bin"), "--seal", seal, "--json")
+            j = json.loads(out)
+            self.assertEqual((j["ok"], j["exit"], j["code"]), (True, 0, "OK"))
+
+    def test_exit_1_invalid(self):
+        seal = self._p("s1")
+        run("sign", "--keys", self._p("k.json"), "--in", self._p("data.bin"), "--out", seal, "--force")
+        with open(self._p("data2.bin"), "wb") as f:
+            f.write(b"invoice 42, total 900.00 EUR\n")
+        rc, out, _ = run("verify", "--public", self._p("pub.json"), "--in", self._p("data2.bin"), "--seal", seal)
+        self.assertEqual(rc, 1)
+        self.assertIn("NOT VALID [LAYER_INVALID]", out)
+        run("keygen", "--profile", "medio", "--out", self._p("km.json"), "--public", self._p("pubm.json"))
+        rc, out, _ = run("verify", "--public", self._p("pubm.json"), "--in", self._p("data.bin"), "--seal", seal)
+        self.assertEqual(rc, 1)
+        self.assertIn("PROFILE_MISMATCH", out)
+
+    def test_exit_2_malformed(self):
+        with open(self._p("junk"), "wb") as f:
+            f.write(b"OSS\x01\x01")
+        rc, out, _ = run("verify", "--public", self._p("pub.json"), "--in", self._p("data.bin"), "--seal", self._p("junk"))
+        self.assertEqual(rc, 2)
+        self.assertIn("TRUNCATED", out)
+        rc, out, _ = run("verify", "--public", self._p("data.bin"), "--in", self._p("data.bin"), "--seal", self._p("junk"))
+        self.assertEqual(rc, 2)
+        self.assertIn("BAD_KEYS", out)
+        rc, _, err = run("verify", "--public", self._p("nope.json"), "--in", self._p("data.bin"), "--seal", self._p("junk"))
+        self.assertEqual(rc, 2)
+        self.assertIn("file not found", err)
+        self.assertEqual(run("frobnicate")[0], 2)
+        self.assertEqual(run("sign")[0], 2)
+
+    def test_sign_refuses_certificate_content(self):
+        with open(self._p("pub_as_data"), "wb") as f:
+            f.write(open(self._p("pub.json"), "rb").read())
+        rc, _, err = run("sign", "--keys", self._p("k.json"), "--in", self._p("pub_as_data"), "--out", self._p("x"), "--force")
+        self.assertEqual(rc, 1)
+        self.assertIn("CONTENT_REFUSED", err)
+
+    def test_stdin_and_version(self):
+        rc, _, err = run("sign", "--keys", self._p("k.json"), "--in", "-", "--out", self._p("sin"), "--force", stdin=b"abc")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(run("--version")[0], 0)
+
+    def test_exit_74_backend_missing(self):
+        """Profile lungo verified where slh-dsa cannot be imported: the two other layers verify, the third is not
+        evaluated, the CLI says so with exit 74 (never 0)."""
+        code = r"""
+import os, struct, sys
+sys.modules["slhdsa"] = None
+os.environ["OSS_SLH_BACKEND"] = "pure"   # and liboqs, if present, is not used
+from sigillo_strati import core as C, cli
+priv = {"ed25519": os.urandom(32), "ml-dsa-65": os.urandom(32)}
+pubk = {a: C._private_from_bytes(a, v)[1] for a, v in priv.items()}
+pubk["slh-dsa-sha2-128s"] = os.urandom(32)
+pub = C.PublicKeys("lungo", pubk)
+data = b"x"
+seal = bytearray(b"OSS\x01\x03\x03")
+for i, a in enumerate((1, 3)):
+    n = C.ALGS[a][0]
+    sig = C._sign1(n, C._private_from_bytes(n, priv[n])[0], C.signed_bytes(pub, i, data))
+    seal += bytes([a]) + struct.pack(">H", len(sig)) + sig
+seal += bytes([5]) + struct.pack(">H", 7856) + os.urandom(7856)
+d = sys.argv[1]
+open(d + "/l.pub", "w").write(pub.to_json()); open(d + "/l.seal", "wb").write(seal); open(d + "/l.dat", "wb").write(data)
+sys.exit(cli.main(["verify", "--public", d + "/l.pub", "--in", d + "/l.dat", "--seal", d + "/l.seal"]))
+"""
+        p = subprocess.run([sys.executable, "-c", code, self.d], env=ENV, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 74, p.stdout + p.stderr)
+        self.assertIn("BACKEND_UNAVAILABLE", p.stdout)
+        self.assertIn("ed25519=ok, ml-dsa-65=ok, slh-dsa-sha2-128s=not evaluated", p.stdout)
+
+    def test_output_is_utf8_whatever_the_code_page(self):
+        """Windows writes pipes in the ANSI code page (cp1252): simulated here with PYTHONIOENCODING."""
+        env = dict(ENV, PYTHONIOENCODING="cp1252")
+        self.assertEqual(run("keygen", "--out", self._p("u.json"), "--public", self._p("u.pub"))[0], 0)
+        with open(self._p("u.dat"), "wb") as f:
+            f.write(b"u")
+        self.assertEqual(run("sign", "--keys", self._p("u.json"), "--in", self._p("u.dat"), "--out", self._p("u.oss"))[0], 0)
+        with open(self._p("u.dat"), "wb") as f:
+            f.write(b"v")
+        p = subprocess.run([sys.executable, "-m", "sigillo_strati.cli", "verify", "--public", self._p("u.pub"), "--in",
+                            self._p("u.dat"), "--seal", self._p("u.oss")], capture_output=True, env=env)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("§", p.stdout.decode("utf-8") + p.stderr.decode("utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

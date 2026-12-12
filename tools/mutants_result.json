@@ -1,0 +1,252 @@
+{
+ "python": "3.11.2",
+ "mutants": [
+  {
+   "id": "M01",
+   "breaks": "binding without profile id",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.8,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M02",
+   "breaks": "binding without public keys",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.7,
+   "last": "FAILED (failures=4)"
+  },
+  {
+   "id": "M03",
+   "breaks": "signed bytes without binding B",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.8,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M04",
+   "breaks": "signed bytes without profile and layer index",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.6,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M05",
+   "breaks": "one valid layer is enough (OR)",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.3,
+   "last": "FAILED (failures=11)"
+  },
+  {
+   "id": "M06",
+   "breaks": "no profile pin (downgrade)",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.9,
+   "last": "FAILED (failures=2, errors=2)"
+  },
+  {
+   "id": "M07",
+   "breaks": "layer order not checked",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.4,
+   "last": "FAILED (failures=2, errors=1)"
+  },
+  {
+   "id": "M08",
+   "breaks": "trailing bytes accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.6,
+   "last": "FAILED (failures=3)"
+  },
+  {
+   "id": "M09",
+   "breaks": "signature length not checked",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.4,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M10",
+   "breaks": "no ML-DSA/SLH-DSA context",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.6,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M11",
+   "breaks": "content rule disabled (would sign certificates/keys)",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.6,
+   "last": "FAILED (failures=3)"
+  },
+  {
+   "id": "M12",
+   "breaks": "key file: unknown members accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.4,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M13",
+   "breaks": "non-canonical base64url accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.6,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M14",
+   "breaks": "missing backend reported as valid",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.4,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M15",
+   "breaks": "primitive failure read as success",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.5,
+   "last": "FAILED (failures=19)"
+  },
+  {
+   "id": "M16",
+   "breaks": "sign without self-check",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.7,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M17",
+   "breaks": "truncated signature not detected",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.3,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M18",
+   "breaks": "JWS: unknown crit accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.7,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M19",
+   "breaks": "JWS: stripped/added signature accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.4,
+   "last": "FAILED (errors=2)"
+  },
+  {
+   "id": "M20",
+   "breaks": "JWS: binding not compared",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.4,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M21",
+   "breaks": "COSE: stripped/added signature accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.8,
+   "last": "FAILED (errors=1)"
+  },
+  {
+   "id": "M22",
+   "breaks": "COSE: binding not compared",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.8,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M23",
+   "breaks": "COSE: unknown crit accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 9.1,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M24",
+   "breaks": "COSE: unprotected alg accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.7,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M25",
+   "breaks": "containers: ML-DSA context not empty (RFC 9964)",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.0,
+   "last": "FAILED (failures=1, errors=2)"
+  },
+  {
+   "id": "M26",
+   "breaks": "CBOR: duplicate map keys accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.5,
+   "last": "FAILED (failures=2)"
+  },
+  {
+   "id": "M27",
+   "breaks": "CLI: exit 2 lost",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.3,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M28",
+   "breaks": "CLI: private key file world-readable",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.5,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M29",
+   "breaks": "CLI: exit 74 lost",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.7,
+   "last": "FAILED (failures=1)"
+  },
+  {
+   "id": "M30",
+   "breaks": "JWS: parameter in both headers accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 8.8,
+   "last": "FAILED (failures=1)"
+  }
+ ],
+ "control_unmutated": {
+  "rc": 0,
+  "seconds": 9.3,
+  "last": "OK"
+ },
+ "killed": 30,
+ "total": 30
+}

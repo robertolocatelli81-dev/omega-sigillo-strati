@@ -1,0 +1,515 @@
+{
+ "environment": {
+  "python": "3.11.2",
+  "cryptography": "51.0.1",
+  "platform": "Linux-6.6.147-09723-g76038b445ba2-x86_64-with-glibc2.36",
+  "machine": "x86_64",
+  "date": "2026-12-12T07:38:09+01:00",
+  "cpu_count": 8,
+  "quick": false,
+  "slh_dsa": "slh-dsa 0.2.5 (pure Python)",
+  "liboqs": "liboqs (C) through ctypes, generic build (OQS_DIST_BUILD)"
+ },
+ "provenance": {
+  "src/sigillo_strati/core.py": "995359a3e4e83c81e1ebb0d83fe56e92e4fdf54e9795f65ec45218f022bb199e",
+  "src/sigillo_strati/containers.py": "091d25294ecd5dedaf33bf4f4f91211b25742199a7f863806ca912873d94c8af",
+  "bench/bench.py": "9362c1ce1cdc51d571cda3b17e7653625cdd721969fe80e31a742053e19ef740",
+  "cryptovalid_composite.py": "a8006726a3aae5afc7d1b6acd9c0a71d4ff45e596b39f31ae7d5ed1029419273"
+ },
+ "bench_positive_control": {
+  "ECDSA P-256": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "ECDSA P-384": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "Ed25519": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "ML-DSA-44": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "ML-DSA-65": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "ML-DSA-87": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "SLH-DSA-SHA2-128s (pure Python)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "SLH-DSA-SHA2-128f (pure Python)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "Composite RFC 10073 MLDSA65-ECDSA-P384": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "Composite RFC 10073 MLDSA65-Ed25519": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "cryptovalid SPEC §15 hybrid Ed25519+ML-DSA-65 (two fields)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "LBS base (Ed25519+ML-DSA-44)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "LBS medio (Ed25519+ML-DSA-65)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "LBS lungo (Ed25519+ML-DSA-65+SLH-DSA-128s)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "SLH-DSA-SHA2-128s (liboqs C)": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  },
+  "LBS lungo, SLH-DSA via liboqs": {
+   "valid_accepted": true,
+   "tampered_refused": true
+  }
+ },
+ "sizes_and_times": {
+  "ECDSA P-256": {
+   "public_key_bytes": 65,
+   "signature_bytes": 71,
+   "sign_1KiB": {
+    "median_ms": 0.0393,
+    "p25_ms": 0.0385,
+    "p75_ms": 0.0415,
+    "n": 300
+   },
+   "verify_1KiB": {
+    "median_ms": 0.1004,
+    "p25_ms": 0.1002,
+    "p75_ms": 0.1035,
+    "n": 300
+   }
+  },
+  "ECDSA P-384": {
+   "public_key_bytes": 97,
+   "signature_bytes": 103,
+   "sign_1KiB": {
+    "median_ms": 0.5634,
+    "p25_ms": 0.5466,
+    "p75_ms": 0.6162,
+    "n": 300
+   },
+   "verify_1KiB": {
+    "median_ms": 1.3197,
+    "p25_ms": 1.3059,
+    "p75_ms": 1.3354,
+    "n": 300
+   }
+  },
+  "Ed25519": {
+   "public_key_bytes": 32,
+   "signature_bytes": 64,
+   "sign_1KiB": {
+    "median_ms": 0.0362,
+    "p25_ms": 0.0361,
+    "p75_ms": 0.0364,
+    "n": 300
+   },
+   "verify_1KiB": {
+    "median_ms": 0.1088,
+    "p25_ms": 0.1057,
+    "p75_ms": 0.114,
+    "n": 300
+   },
+   "sign_1MiB": {
+    "median_ms": 3.2343,
+    "p25_ms": 3.2113,
+    "p75_ms": 3.264,
+    "n": 30
+   },
+   "verify_1MiB": {
+    "median_ms": 1.6979,
+    "p25_ms": 1.69,
+    "p75_ms": 1.7185,
+    "n": 30
+   }
+  },
+  "ML-DSA-44": {
+   "public_key_bytes": 1312,
+   "signature_bytes": 2420,
+   "sign_1KiB": {
+    "median_ms": 0.1878,
+    "p25_ms": 0.144,
+    "p75_ms": 0.3002,
+    "n": 300
+   },
+   "verify_1KiB": {
+    "median_ms": 0.07,
+    "p25_ms": 0.0648,
+    "p75_ms": 0.0735,
+    "n": 300
+   }
+  },
+  "ML-DSA-65": {
+   "public_key_bytes": 1952,
+   "signature_bytes": 3309,
+   "sign_1KiB": {
+    "median_ms": 0.2707,
+    "p25_ms": 0.2111,
+    "p75_ms": 0.4819,
+    "n": 300
+   },
+   "verify_1KiB": {
+    "median_ms": 0.1034,
+    "p25_ms": 0.1026,
+    "p75_ms": 0.1061,
+    "n": 300
+   },
+   "sign_1MiB": {
+    "median_ms": 2.863,
+    "p25_ms": 2.7964,
+    "p75_ms": 3.0635,
+    "n": 30
+   },
+   "verify_1MiB": {
+    "median_ms": 2.6657,
+    "p25_ms": 2.6499,
+    "p75_ms": 2.7492,
+    "n": 30
+   }
+  },
+  "ML-DSA-87": {
+   "public_key_bytes": 2592,
+   "signature_bytes": 4627,
+   "sign_1KiB": {
+    "median_ms": 0.4184,
+    "p25_ms": 0.3185,
+    "p75_ms": 0.6852,
+    "n": 300
+   },
+   "verify_1KiB": {
+    "median_ms": 0.173,
+    "p25_ms": 0.1703,
+    "p75_ms": 0.1777,
+    "n": 300
+   }
+  },
+  "SLH-DSA-SHA2-128s (pure Python)": {
+   "public_key_bytes": 32,
+   "signature_bytes": 7856,
+   "sign_1KiB": {
+    "median_ms": 3287.117,
+    "p25_ms": 3273.4687,
+    "p75_ms": 3290.7987,
+    "n": 3
+   },
+   "verify_1KiB": {
+    "median_ms": 3.3794,
+    "p25_ms": 3.351,
+    "p75_ms": 3.4434,
+    "n": 5
+   }
+  },
+  "SLH-DSA-SHA2-128f (pure Python)": {
+   "public_key_bytes": 32,
+   "signature_bytes": 17088,
+   "sign_1KiB": {
+    "median_ms": 150.9903,
+    "p25_ms": 149.7067,
+    "p75_ms": 153.5884,
+    "n": 3
+   },
+   "verify_1KiB": {
+    "median_ms": 9.3372,
+    "p25_ms": 9.2897,
+    "p75_ms": 9.3936,
+    "n": 5
+   }
+  },
+  "Composite RFC 10073 MLDSA65-ECDSA-P384": {
+   "public_key_bytes": 2049,
+   "signature_bytes": 3413,
+   "sign_1KiB": {
+    "median_ms": 5.1257,
+    "p25_ms": 4.9686,
+    "p75_ms": 5.3331,
+    "n": 100
+   },
+   "verify_1KiB": {
+    "median_ms": 1.5007,
+    "p25_ms": 1.4905,
+    "p75_ms": 1.5219,
+    "n": 100
+   }
+  },
+  "Composite RFC 10073 MLDSA65-Ed25519": {
+   "public_key_bytes": 1984,
+   "signature_bytes": 3373,
+   "sign_1KiB": {
+    "median_ms": 0.4092,
+    "p25_ms": 0.2675,
+    "p75_ms": 0.624,
+    "n": 100
+   },
+   "verify_1KiB": {
+    "median_ms": 0.2326,
+    "p25_ms": 0.229,
+    "p75_ms": 0.2388,
+    "n": 100
+   },
+   "sign_1MiB": {
+    "median_ms": 2.0255,
+    "p25_ms": 1.8921,
+    "p75_ms": 2.1016,
+    "n": 30
+   },
+   "verify_1MiB": {
+    "median_ms": 1.8439,
+    "p25_ms": 1.8301,
+    "p75_ms": 1.8855,
+    "n": 30
+   }
+  },
+  "cryptovalid SPEC §15 hybrid Ed25519+ML-DSA-65 (two fields)": {
+   "public_key_bytes": 1984,
+   "signature_bytes": 3373,
+   "sign_1KiB": {
+    "median_ms": 0.3549,
+    "p25_ms": 0.2496,
+    "p75_ms": 0.5135,
+    "n": 100
+   },
+   "verify_1KiB": {
+    "median_ms": 0.2087,
+    "p25_ms": 0.2066,
+    "p75_ms": 0.213,
+    "n": 100
+   }
+  },
+  "LBS base (Ed25519+ML-DSA-44)": {
+   "public_key_bytes": 1344,
+   "signature_bytes": 2496,
+   "sign_1KiB": {
+    "median_ms": 0.572,
+    "p25_ms": 0.5115,
+    "p75_ms": 0.6895,
+    "n": 100
+   },
+   "verify_1KiB": {
+    "median_ms": 0.2896,
+    "p25_ms": 0.2801,
+    "p75_ms": 0.2952,
+    "n": 100
+   },
+   "sign_1MiB": {
+    "median_ms": 16.6018,
+    "p25_ms": 16.3731,
+    "p75_ms": 16.9819,
+    "n": 30
+   },
+   "verify_1MiB": {
+    "median_ms": 7.9164,
+    "p25_ms": 7.8675,
+    "p75_ms": 7.9674,
+    "n": 30
+   }
+  },
+  "LBS medio (Ed25519+ML-DSA-65)": {
+   "public_key_bytes": 1984,
+   "signature_bytes": 3385,
+   "sign_1KiB": {
+    "median_ms": 0.787,
+    "p25_ms": 0.6533,
+    "p75_ms": 0.9654,
+    "n": 100
+   },
+   "verify_1KiB": {
+    "median_ms": 0.3348,
+    "p25_ms": 0.3319,
+    "p75_ms": 0.3428,
+    "n": 100
+   },
+   "sign_1MiB": {
+    "median_ms": 16.8226,
+    "p25_ms": 16.6339,
+    "p75_ms": 17.0534,
+    "n": 30
+   },
+   "verify_1MiB": {
+    "median_ms": 8.0806,
+    "p25_ms": 7.981,
+    "p75_ms": 8.2107,
+    "n": 30
+   }
+  },
+  "LBS lungo (Ed25519+ML-DSA-65+SLH-DSA-128s)": {
+   "public_key_bytes": 2016,
+   "signature_bytes": 11244,
+   "sign_1KiB": {
+    "median_ms": 3274.5895,
+    "p25_ms": 3220.172,
+    "p75_ms": 3286.019,
+    "n": 3
+   },
+   "verify_1KiB": {
+    "median_ms": 3.6591,
+    "p25_ms": 3.6347,
+    "p75_ms": 3.6846,
+    "n": 5
+   }
+  },
+  "SLH-DSA-SHA2-128s (liboqs C)": {
+   "public_key_bytes": 32,
+   "signature_bytes": 7856,
+   "sign_1KiB": {
+    "median_ms": 562.3509,
+    "p25_ms": 561.7489,
+    "p75_ms": 563.309,
+    "n": 10
+   },
+   "verify_1KiB": {
+    "median_ms": 0.5578,
+    "p25_ms": 0.5489,
+    "p75_ms": 0.5729,
+    "n": 10
+   }
+  },
+  "LBS lungo, SLH-DSA via liboqs": {
+   "public_key_bytes": 2016,
+   "signature_bytes": 11244,
+   "sign_1KiB": {
+    "median_ms": 565.2194,
+    "p25_ms": 563.9112,
+    "p75_ms": 567.1204,
+    "n": 10
+   },
+   "verify_1KiB": {
+    "median_ms": 0.913,
+    "p25_ms": 0.9068,
+    "p75_ms": 0.9195,
+    "n": 10
+   }
+  }
+ },
+ "attacks": {
+  "ECDSA P-384 | curve broken": {
+   "forgery_accepted": true
+  },
+  "Ed25519 | curve broken": {
+   "forgery_accepted": true
+  },
+  "ML-DSA-65 | lattice broken": {
+   "forgery_accepted": true
+  },
+  "Composite MLDSA65-Ed25519 | curve broken": {
+   "forgery_accepted": false,
+   "control": "the forged Ed25519 half verifies over M': True"
+  },
+  "Composite MLDSA65-Ed25519 | lattice broken": {
+   "forgery_accepted": false
+  },
+  "Composite MLDSA65-Ed25519 | curve and lattice broken": {
+   "forgery_accepted": true
+  },
+  "cv §15 hybrid, PQ pinned | curve broken": {
+   "forgery_accepted": false
+  },
+  "cv §15 hybrid, PQ NOT pinned | curve broken, PQ field stripped": {
+   "forgery_accepted": true
+  },
+  "LBS base | curve broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', True), ('ml-dsa-44', False)]"
+  },
+  "LBS base | lattice broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', False), ('ml-dsa-44', True)]"
+  },
+  "LBS base | curve and lattice broken": {
+   "forgery_accepted": true,
+   "control": "layers: [('ed25519', True), ('ml-dsa-44', True)]"
+  },
+  "LBS medio | curve broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', True), ('ml-dsa-65', False)]"
+  },
+  "LBS medio | lattice broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', False), ('ml-dsa-65', True)]"
+  },
+  "LBS medio | curve and lattice broken": {
+   "forgery_accepted": true,
+   "control": "layers: [('ed25519', True), ('ml-dsa-65', True)]"
+  },
+  "LBS lungo | curve broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', True), ('ml-dsa-65', False), ('slh-dsa-sha2-128s', False)]"
+  },
+  "LBS lungo | lattice broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', False), ('ml-dsa-65', True), ('slh-dsa-sha2-128s', False)]"
+  },
+  "LBS lungo | curve and lattice broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', True), ('ml-dsa-65', True), ('slh-dsa-sha2-128s', False)]"
+  },
+  "LBS lungo | hash-based (SLH) broken": {
+   "forgery_accepted": false,
+   "control": "layers: [('ed25519', False), ('ml-dsa-65', False), ('slh-dsa-sha2-128s', True)]"
+  },
+  "LBS lungo -> medio | SLH layer stripped, relabelled, verifier holds the two remaining keys": {
+   "forgery_accepted": false,
+   "control": "LAYER_INVALID"
+  },
+  "LBS lungo | SLH layer stripped, same pinned keys": {
+   "forgery_accepted": false,
+   "control": "PROFILE_MISMATCH"
+  },
+  "LBS layer extracted as a standalone Ed25519 signature of the data": {
+   "forgery_accepted": false
+  },
+  "Composite Ed25519 half extracted as a standalone Ed25519 signature of the data": {
+   "forgery_accepted": false
+  },
+  "cv §15 hybrid Ed25519 field used alone (verifier without PQ pin)": {
+   "forgery_accepted": true
+  },
+  "Composite MLDSA65-Ed25519 | SHA-512 prehash collision-broken (16-bit simulation), signature moved to the colliding message": {
+   "forgery_accepted": true,
+   "control": "same signature on its own message accepted: True"
+  },
+  "Composite MLDSA65-Ed25519 | same transplant with the real SHA-512 (control)": {
+   "forgery_accepted": false
+  },
+  "LBS medio | the same colliding pair: seal moved to the colliding message (LBS has no shared prehash)": {
+   "forgery_accepted": false
+  },
+  "cv §15 hybrid | SHA-256 self_hash collision-broken (16-bit simulation), both fields moved": {
+   "forgery_accepted": true
+  }
+ },
+ "containers": {
+  "medio, 1 KiB payload": {
+   "native_seal_bytes": 3385,
+   "jws_general_json_bytes_incl_payload": 6403,
+   "cose_sign_bytes_incl_payload": 4530,
+   "payload_bytes": 1024
+  }
+ },
+ "notes": [
+  "Times on one machine, one process, no pinning of CPU frequency: compare within this file only.",
+  "Rows without 'liboqs' use the pure-Python slh-dsa 0.2.5 for SLH-DSA; rows with 'liboqs' use the C library.",
+  "LBS sign time includes the verification it runs before returning (as cryptovalid sign_p384 does).",
+  "Composite MLDSA65-Ed25519 is signed by the bench from RFC 10073 §3.2 and verified by cryptovalid_composite.",
+  "cryptovalid §15 is modelled from SPEC text (two fields over the SHA-256 self_hash), not run through its verifier."
+ ]
+}
