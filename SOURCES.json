@@ -40,14 +40,14 @@
       "id": "cose-slh-dsa",
       "kind": "ietf-draft",
       "ref": "draft-ietf-cose-sphincs-plus",
-      "pinned": "11 Active",
+      "pinned": "12 Active",
       "why": "COSE algorithm numbers for SLH-DSA, not assigned yet (SPEC section 9 table)"
     },
     {
       "id": "omega-nucleo-fonti",
       "kind": "github-commit",
       "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
-      "pinned": "58268c0b80fc66f3bd18c433619b5de7e36a5261",
+      "pinned": "7f2abea28a98e2c5972e202340a13456ccaf144d",
       "why": "this check itself (.github/workflows/sources-drift.yml checks out fonti.py at this commit)"
     }
   ]

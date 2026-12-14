@@ -47,10 +47,16 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(os.stat(self._p("k.json")).st_mode), 0o600)
 
     def test_private_file_acl_ignores_username(self):
-        """USERNAME is the environment's: with USERNAME=Everyone the key was granted to Everyone (before 2026-12-12)."""
-        if os.name != "nt":
-            self.skipTest("Windows ACL; on POSIX the mode is 0600 (test_private_file_permissions)")
+        """USERNAME is the environment's: with USERNAME=Everyone the key was granted to Everyone (before 2026-12-12).
+        On POSIX the environment's equivalent is the umask: with umask 000 the key stays 0600."""
         k = self._p("k_env.json")
+        if os.name != "nt":
+            r = subprocess.run([sys.executable, "-m", "sigillo_strati.cli", "keygen", "--profile", "base", "--out", k,
+                                "--public", self._p("pub_env.json")], capture_output=True, env=ENV,
+                               preexec_fn=lambda: os.umask(0))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(stat.S_IMODE(os.stat(k).st_mode), 0o600)
+            return
         r = subprocess.run([sys.executable, "-m", "sigillo_strati.cli", "keygen", "--profile", "base", "--out", k,
                             "--public", self._p("pub_env.json")], capture_output=True, env=dict(ENV, USERNAME="Everyone"))
         self.assertEqual(r.returncode, 0, r.stderr)
