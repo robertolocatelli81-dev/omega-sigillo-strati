@@ -78,8 +78,9 @@ jobs:
           case "$RUNNER_OS-$RUNNER_ARCH" in
             Windows-X64) W=(--toolchain "$T/toolchain_windows_amd64.cmake") ;;
             Windows-ARM64) W=(--toolchain "$T/toolchain_windows_arm64.cmake"
-                              "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS -D__ORDER_LITTLE_ENDIAN__=1234 -D__ORDER_BIG_ENDIAN__=4321 -D__BYTE_ORDER__=1234") ;;
-            # /DWIN32 /D_WINDOWS: the MSVC defaults that CMAKE_C_FLAGS replaces; without WIN32 sha2_armv8.c includes
+                              "-DCMAKE_C_FLAGS=-DWIN32 -D_WINDOWS -D__ORDER_LITTLE_ENDIAN__=1234 -D__ORDER_BIG_ENDIAN__=4321 -D__BYTE_ORDER__=1234") ;;
+            # -DWIN32 -D_WINDOWS: the MSVC defaults that CMAKE_C_FLAGS replaces, written with - because Git Bash rewrote
+            # /DWIN32 into C:/Program Files/Git/DWIN32 (seen 2026-12-14); without WIN32 sha2_armv8.c includes
             # arm_acle.h, which MSVC does not have (seen 2026-12-12)
           esac
           cmake -S liboqs-0.17.0 -B oqsb "${W[@]}" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON \
