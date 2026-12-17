@@ -245,8 +245,10 @@ class TestLoading(unittest.TestCase):
         from sigillo_strati._slh_kat import CTX, MSG, PK, SIG
         with mock.patch.dict(os.environ, {"OSS_SLH_BACKEND": "liboqs"}), \
                 mock.patch.object(C, "_oqs_verify", side_effect=AssertionError("called")):
-            for sig in (b"", SIG[:1], SIG[:7855], SIG + b"\x00", SIG[:16]):
-                self.assertIs(C.verify1(SLH, PK, MSG, sig, CTX), False, len(sig))
+            with self.assertRaises(AssertionError):   # positive control: one of 7856 bytes does reach it
+                C.verify1(SLH, PK, MSG, SIG, CTX)
+            for n in [*range(7856), *range(7857, 7921), 2 * 7856, 17088]:   # every other length up to 7920, and two more
+                self.assertIs(C.verify1(SLH, PK, MSG, (SIG * 3)[:n], CTX), False, n)
 
 
 if __name__ == "__main__":

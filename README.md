@@ -115,8 +115,8 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 
 ## What is verified, and how
 
-- 112 Python tests with both SLH-DSA backends, 1 of them skipped (the Windows ACL test) (110 without liboqs, 9 of
-  them skipped; 106 without any SLH-DSA backend, 13 of them skipped; counted 2026-12-12), unit + generative (every truncation, every value of every header byte, random bit
+- 115 Python tests with both SLH-DSA backends, none skipped (113 without liboqs, 8 of them skipped; 109 without any
+  SLH-DSA backend, 12 of them skipped; counted 2026-12-17), unit + generative (every truncation, every value of every header byte, random bit
   flips, layer removal/duplication/swap/transplant, key substitution, profile downgrade, key-file mutations at every level,
   JWS/COSE structure mutations, CBOR round trips). Mutation run: **30 of 30 mutants killed** (`tools/mutants.py`,
   result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51 more mutants by hand: the 9 that survived
@@ -127,12 +127,12 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   **independent verifier in JavaScript** (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 26 of 26
   expectations met, including the SLH-DSA layer produced by a different SLH-DSA implementation.
 - Run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
-  Python 3.11 with liboqs 0.17.0 (the version the CI builds) and slh-dsa, and Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is written for every push to
-  any branch: Linux x64/ARM, macOS ARM/Intel, Windows x64/ARM, Python 3.10–3.14, with and without the optional
-  part, and liboqs built from source on each of those systems (job `veloce`). **It has not yet completed green.** Its
-  last run that executed (2026-12-12, commit c2952d4) was red on every `lungo` job (a skip filter), on liboqs for
-  Windows x64 (SLH-DSA computed with the wrong byte order) and on the liboqs build for Windows ARM64, and its macOS
-  ARM jobs did not start. The fixes for those are in this version and have not run in CI yet.
+  Python 3.11 with liboqs 0.17.0 (the version the CI builds) and slh-dsa, and Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is set to run on every push to
+  any branch, on pull requests and every Thursday: Linux x64/ARM, macOS ARM/Intel, Windows x64/ARM, Python 3.10–3.14,
+  with and without the optional part, and liboqs built from source on each of those systems (job `veloce`). Its run
+  49401932862 (commit 342ddf6, the one before this paragraph was written) ended on 2026-12-15 with 59 of 59 jobs
+  green, at its second attempt: in the first, 3 macOS jobs were cancelled before they started. What the last run
+  showed is on the Actions tab; this file does not claim it.
 
 ## Limits
 

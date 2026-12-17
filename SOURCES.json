@@ -41,7 +41,7 @@
       "kind": "ietf-draft",
       "ref": "draft-ietf-cose-sphincs-plus",
       "pinned": "12 Active",
-      "why": "COSE algorithm numbers for SLH-DSA, not assigned yet (SPEC section 9 table)"
+      "why": "COSE algorithm numbers for SLH-DSA, not assigned yet (SPEC section 8 table)"
     },
     {
       "id": "omega-nucleo-fonti",

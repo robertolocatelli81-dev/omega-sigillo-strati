@@ -8,8 +8,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from _util import ROOT
+
+from sigillo_strati import cli
 
 ENV = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), PYTHONDONTWRITEBYTECODE="1")
 
@@ -39,7 +42,7 @@ class TestCLI(unittest.TestCase):
 
     def test_private_file_permissions(self):
         if os.name == "nt":
-            r = subprocess.run(["icacls", self._p("k.json")], capture_output=True, text=True, errors="replace")
+            r = subprocess.run([cli._icacls(), self._p("k.json")], capture_output=True, text=True, errors="replace")
             self.assertNotIn("Everyone", r.stdout)
             self.assertNotIn("BUILTIN\\Users", r.stdout)
             self.assertNotIn("(I)", r.stdout)       # nothing inherited from the folder
@@ -60,7 +63,7 @@ class TestCLI(unittest.TestCase):
         r = subprocess.run([sys.executable, "-m", "sigillo_strati.cli", "keygen", "--profile", "base", "--out", k,
                             "--public", self._p("pub_env.json")], capture_output=True, env=dict(ENV, USERNAME="Everyone"))
         self.assertEqual(r.returncode, 0, r.stderr)
-        acl = subprocess.run(["icacls", k], capture_output=True, text=True, errors="replace").stdout
+        acl = subprocess.run([cli._icacls(), k], capture_output=True, text=True, errors="replace").stdout
         self.assertNotIn("Everyone", acl)
         self.assertNotIn("(I)", acl)
 
@@ -163,6 +166,64 @@ sys.exit(cli.main(["verify", "--public", d + "/l.pub", "--in", d + "/l.dat", "--
                             self._p("u.dat"), "--seal", self._p("u.oss")], capture_output=True, env=env)
         self.assertEqual(p.returncode, 1)
         self.assertIn("§", p.stdout.decode("utf-8") + p.stderr.decode("utf-8"))
+
+
+class TestWindowsKeyWriter(unittest.TestCase):
+    """The Windows branch of the private key writer, run on every system: os.name and the icacls process are replaced,
+    so the order of the steps, the exact command and the clean-up are checked on POSIX too. What the real icacls then
+    leaves on the file is checked on Windows by TestCLI."""
+
+    def _write(self, rc=0, exc=None):
+        seen = {}
+
+        def icacls(argv, **kw):
+            seen["argv"], seen["size"] = argv, os.path.getsize(argv[1])
+            if exc:
+                raise exc
+            return subprocess.CompletedProcess(argv, rc, "", "Access is denied.")
+
+        with tempfile.TemporaryDirectory() as d:
+            here = os.getcwd()
+            os.chdir(d)                               # the key file is named without its folder, as a user would
+            try:
+                seen["path"] = os.path.abspath("k.json")
+                with mock.patch.object(cli.os, "name", "nt"), mock.patch.object(cli.subprocess, "run", icacls), \
+                        mock.patch.object(cli, "_icacls", return_value="SYS-icacls"):
+                    try:
+                        cli._write_private("k.json", "SECRET")
+                        seen["exit"] = None
+                    except cli._Fail as e:
+                        seen["exit"] = e.rc
+                if os.path.exists("k.json"):
+                    with open("k.json", encoding="utf-8") as f:
+                        seen["text"] = f.read()
+            finally:
+                os.chdir(here)
+        return seen
+
+    def test_acl_first_then_the_key_and_exactly_this_command(self):
+        seen = self._write()
+        self.assertEqual(seen["argv"], ["SYS-icacls", seen["path"], "/inheritance:r", "/grant:r",
+                                        "*S-1-3-4:F", "*S-1-5-18:F", "*S-1-5-32-544:F"])
+        self.assertEqual(seen["size"], 0)            # nothing of the key is in the file when its ACL is set
+        self.assertEqual((seen["exit"], seen["text"]), (None, "SECRET\n"))
+        if os.name == "nt":                          # the real one: a full path to a file of the system directory
+            self.assertTrue(os.path.isabs(cli._icacls()) and os.path.isfile(cli._icacls()), cli._icacls())
+
+    def test_icacls_refusing_or_not_starting_leaves_no_file(self):
+        for kw in ({"rc": 5}, {"exc": FileNotFoundError(2, "no icacls")}, {"exc": PermissionError(13, "denied")}):
+            seen = self._write(**kw)
+            self.assertEqual(seen["exit"], 74, kw)
+            self.assertNotIn("text", seen, kw)       # no file left: neither the key nor an empty one
+
+    def test_a_file_that_exists_is_never_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "k.json")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("other")
+            self.assertRaises(FileExistsError, cli._write_private, p, "SECRET")
+            with open(p, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "other")
 
 
 if __name__ == "__main__":

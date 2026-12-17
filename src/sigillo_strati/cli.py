@@ -48,6 +48,17 @@ def _read(path: str) -> bytes:
         raise _Fail(EXIT_NOT_EXECUTABLE, f"cannot read {path}: {e.strerror}") from None
 
 
+def _icacls() -> str:
+    """icacls.exe of the Windows system directory, by its full path: for a bare name Windows looks in the folder of
+    python.exe and in the current folder before System32, so a program named icacls.exe left there would run."""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(32768)
+    n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, len(buf))
+    if not 0 < n < len(buf):
+        raise OSError("the Windows system directory could not be read")
+    return os.path.join(buf.value, "icacls.exe")
+
+
 def _write_private(path: str, text: str) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -55,13 +66,16 @@ def _write_private(path: str, text: str) -> None:
             # Windows equivalent of mode 0600, set while the file is still empty: inheritance removed, full control to
             # the file's owner (OWNER RIGHTS, S-1-3-4), SYSTEM and Administrators, the set CPython 3.13 applies for
             # mode 0o700 (as omega-evidence 0.14.1). Never USERNAME: the environment can name another account.
-            r = subprocess.run(["icacls", path, "/inheritance:r", "/grant:r", "*S-1-3-4:F", "*S-1-5-18:F",
-                                "*S-1-5-32-544:F"], capture_output=True, text=True, errors="replace")
-            if r.returncode != 0:
+            try:
+                r = subprocess.run([_icacls(), os.path.abspath(path), "/inheritance:r", "/grant:r", "*S-1-3-4:F",
+                                    "*S-1-5-18:F", "*S-1-5-32-544:F"], capture_output=True, text=True, errors="replace")
+                why = (r.stdout + r.stderr).strip()[-200:] if r.returncode != 0 else None
+            except OSError as e:   # icacls did not start: the empty file must not stay (it would refuse the next keygen)
+                why = f"icacls did not run: {e}"
+            if why is not None:
                 f.close()
                 os.remove(path)
-                raise _Fail(EXIT_NOT_EXECUTABLE,
-                            f"cannot restrict the private key file ACL: {(r.stdout + r.stderr).strip()[-200:]}")
+                raise _Fail(EXIT_NOT_EXECUTABLE, f"cannot restrict the private key file ACL: {why}")
         f.write(text + "\n")
 
 
