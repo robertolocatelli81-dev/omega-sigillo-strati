@@ -173,14 +173,14 @@ class TestWindowsKeyWriter(unittest.TestCase):
     so the order of the steps, the exact command and the clean-up are checked on POSIX too. What the real icacls then
     leaves on the file is checked on Windows by TestCLI."""
 
-    def _write(self, rc=0, exc=None):
+    def _write(self, rc=0, exc=None, said="Access is denied."):
         seen = {}
 
         def icacls(argv, **kw):
-            seen["argv"], seen["size"] = argv, os.path.getsize(argv[1])
+            seen["argv"], seen["kw"], seen["size"] = argv, kw, os.path.getsize(argv[1])
             if exc:
                 raise exc
-            return subprocess.CompletedProcess(argv, rc, "", "Access is denied.")
+            return subprocess.CompletedProcess(argv, rc, "", said)
 
         with tempfile.TemporaryDirectory() as d:
             here = os.getcwd()
@@ -193,7 +193,7 @@ class TestWindowsKeyWriter(unittest.TestCase):
                         cli._write_private("k.json", "SECRET")
                         seen["exit"] = None
                     except cli._Fail as e:
-                        seen["exit"] = e.rc
+                        seen["exit"], seen["msg"] = e.rc, e.msg
                 if os.path.exists("k.json"):
                     with open("k.json", encoding="utf-8") as f:
                         seen["text"] = f.read()
@@ -206,6 +206,7 @@ class TestWindowsKeyWriter(unittest.TestCase):
         self.assertEqual(seen["argv"], ["SYS-icacls", seen["path"], "/inheritance:r", "/grant:r",
                                         "*S-1-3-4:F", "*S-1-5-18:F", "*S-1-5-32-544:F"])
         self.assertEqual(seen["size"], 0)            # nothing of the key is in the file when its ACL is set
+        self.assertEqual(seen["kw"], {"capture_output": True, "text": True, "errors": "replace"})   # nothing on the console
         self.assertEqual((seen["exit"], seen["text"]), (None, "SECRET\n"))
         if os.name == "nt":                          # the real one: a full path to a file of the system directory
             self.assertTrue(os.path.isabs(cli._icacls()) and os.path.isfile(cli._icacls()), cli._icacls())
@@ -215,6 +216,61 @@ class TestWindowsKeyWriter(unittest.TestCase):
             seen = self._write(**kw)
             self.assertEqual(seen["exit"], 74, kw)
             self.assertNotIn("text", seen, kw)       # no file left: neither the key nor an empty one
+        seen = self._write(rc=5, said="a" * 300 + "b" * 200)   # of what icacls said, the last 200 characters only
+        self.assertEqual(seen["msg"], "cannot restrict the private key file ACL: " + "b" * 200)
+
+    def _system_directory(self, answer, n=None):
+        """cli._icacls() with a kernel32 whose GetSystemDirectoryW writes `answer` and returns n (default: its length)"""
+        import ctypes
+        seen = {}
+
+        def get(buf, size):
+            seen["size"] = size
+            buf.value = answer
+            return len(answer) if n is None else n(size)
+
+        k32 = mock.Mock()
+        k32.GetSystemDirectoryW = get
+        with mock.patch.object(ctypes, "windll", mock.Mock(kernel32=k32), create=True):
+            return cli._icacls(), seen["size"]
+
+    def test_icacls_is_the_one_of_the_system_directory_or_nothing(self):
+        d = "C:\\Windows\\System32"
+        got, size = self._system_directory(d)
+        self.assertEqual(got, os.path.join(d, "icacls.exe"))
+        self.assertEqual(size, 32768)                # the longest path Windows has, and its final zero
+        self.assertEqual(self._system_directory("X")[0], os.path.join("X", "icacls.exe"))   # any length from 1
+        for n in (lambda size: 0, lambda size: size, lambda size: size + 1, lambda size: -1):
+            # failure, or a buffer too small: never the bare name "icacls.exe", which Windows would search for
+            self.assertRaises(OSError, self._system_directory, "", n)
+            self.assertRaises(OSError, self._system_directory, d, n)
+
+    def test_no_system_directory_leaves_no_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "k.json")
+            with mock.patch.object(cli.os, "name", "nt"), \
+                    mock.patch.object(cli.subprocess, "run", side_effect=AssertionError("ran")), \
+                    mock.patch.object(cli, "_icacls", side_effect=OSError("no system directory")):
+                with self.assertRaises(cli._Fail) as c:
+                    cli._write_private(p, "SECRET")
+            self.assertEqual(c.exception.rc, 74)
+            self.assertFalse(os.path.exists(p))
+
+    def test_a_writer_that_is_not_born_leaves_no_descriptor_and_no_file(self):
+        opened, real = [], os.open
+
+        def os_open(*a, **kw):
+            opened.append(real(*a, **kw))
+            return opened[-1]
+
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "k.json")
+            with mock.patch.object(cli.os, "open", os_open), \
+                    mock.patch.object(cli.os, "fdopen", side_effect=MemoryError()):
+                self.assertRaises(MemoryError, cli._write_private, p, "SECRET")
+            self.assertEqual(len(opened), 1)
+            self.assertRaises(OSError, os.fstat, opened[0])   # closed
+            self.assertFalse(os.path.exists(p))               # and the next keygen is not refused by an empty file
 
     def test_a_file_that_exists_is_never_written(self):
         with tempfile.TemporaryDirectory() as d:

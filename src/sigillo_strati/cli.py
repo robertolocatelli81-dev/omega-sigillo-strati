@@ -61,7 +61,13 @@ def _icacls() -> str:
 
 def _write_private(path: str, text: str) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    try:
+        f = os.fdopen(fd, "w", encoding="utf-8")
+    except BaseException:   # the wrapper was not born: the descriptor is still ours, and so is the empty file
+        os.close(fd)
+        os.remove(path)
+        raise
+    with f:
         if os.name == "nt":
             # Windows equivalent of mode 0600, set while the file is still empty: inheritance removed, full control to
             # the file's owner (OWNER RIGHTS, S-1-3-4), SYSTEM and Administrators, the set CPython 3.13 applies for

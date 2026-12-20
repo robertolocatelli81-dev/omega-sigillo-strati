@@ -137,7 +137,7 @@ Identifiers (IANA registries read 2026-12-11; JOSE registry updated 2026-11-16):
 | ed25519 | `Ed25519` (RFC 9864 §2.2) | -19 (RFC 9864 §2.2) |
 | ml-dsa-44 | `ML-DSA-44` (RFC 9964) | -48 (RFC 9964) |
 | ml-dsa-65 | `ML-DSA-65` (RFC 9964) | -49 (RFC 9964) |
-| slh-dsa-sha2-128s | **not assigned** | **not assigned** (draft-ietf-cose-sphincs-plus-12, 2026-12-13, in IESG evaluation; it suggests -61, still TBD) |
+| slh-dsa-sha2-128s | **not assigned** | **not assigned** (draft-ietf-cose-sphincs-plus-12, 2026-12-13; IESG state since 2026-12-17 "Approved-announcement to be sent::Revised I-D Needed", not an RFC; it suggests -61, still TBD) |
 
 So the profile `lungo` has no standard container: refused with `NO_IANA_ID`. RFC 9964: the ML-DSA context MUST be empty
 in JOSE/COSE; domain separation there comes from the protected header, which carries B.
