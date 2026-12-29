@@ -162,6 +162,7 @@ def sig_len(s):
 def main():
     R = {"environment": {"python": platform.python_version(), "cryptography": cryptography.__version__,
                          "platform": platform.platform(), "machine": platform.machine(),
+                         "load_1m": round(os.getloadavg()[0], 1) if hasattr(os, "getloadavg") else None,
                          "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                          "cpu_count": os.cpu_count(), "quick": QUICK},
          "provenance": {}}
@@ -191,7 +192,7 @@ def main():
     if C._load_liboqs() is not None:   # the C backend, where its shared library is found
         schemes["SLH-DSA-SHA2-128s (liboqs C)"] = (slh_liboqs(), 10)
         schemes["LBS lungo, SLH-DSA via liboqs"] = (lbs("lungo", "liboqs"), 10)
-        R["environment"]["liboqs"] = "liboqs (C) through ctypes, generic build (OQS_DIST_BUILD)"
+        R["environment"]["liboqs"] = "liboqs 0.17.0 (C) through ctypes, OQS_DIST_BUILD"
     # positive control of the bench: each verifier accepts its own signature and refuses a tampered message
     ctrl = {}
     msg = RNG(1024)
@@ -291,7 +292,7 @@ def attacks(schemes):
         OSS.verify(msg, stripped, kl.public).code)
     e_layer = L[0][1]
     row("LBS layer extracted as a standalone Ed25519 signature of the data",
-        accepts(lambda: ed25519.Ed25519PublicKey.from_public_bytes(kl.public.keys["ed25519"]).verify(e_layer, msg)))
+        accepts(lambda: ed25519.Ed25519PublicKey.from_public_bytes(kl.public.keys["ed25519"]).verify(e_layer, msg)))   # classe-ok: C146 an attack row, on a key made here
     cs = c["sign"](msg)
     row("Composite Ed25519 half extracted as a standalone Ed25519 signature of the data",
         accepts(lambda: c["_e"].public_key().verify(cs[3309:], msg)))

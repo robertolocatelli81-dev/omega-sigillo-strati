@@ -421,6 +421,19 @@ class TestLungo(unittest.TestCase):
         self.assertEqual(e.exception.code, "BAD_KEYS")
 
 
+class TestStrictJson(unittest.TestCase):
+    def test_the_same_limits_on_every_python(self):
+        for text in ("[" * 513 + "]" * 513, "[" * 100000, '{"a":1,"a":2}', "NaN", "1e400", "1" * 4301, '"\\ud800"', '"\\ufffe"', "\ufeff{}",
+                     b"\xef\xbb\xbf{}", b"\xff", "", "{} x", None, 7):
+            with self.assertRaises(C.SealError) as e:
+                C.strict_json(text, "BAD_KEYS")
+            self.assertEqual(e.exception.code, "BAD_KEYS")
+        self.assertEqual(C.strict_json(b'{"a":[1,2.5,null]}', "X"), {"a": [1, 2.5, None]})
+        C.strict_json("[" * 512 + "]" * 512, "X")
+        jwk = lambda n: b'{"kty":"OKP","x":' + b"[" * n + b"]" * n + b"}"   # noqa: E731
+        self.assertEqual([C.content_refusal(jwk(n)) for n in (1, 511, 512, 100000)], ["JWK (SPEC \u00a71.1)"] * 2 + [None] * 2)
+
+
 class TestBackendMissing(unittest.TestCase):
     def test_slh_missing_is_not_valid_and_not_invalid(self):
         import sys
@@ -429,7 +442,7 @@ class TestBackendMissing(unittest.TestCase):
         saved_env = os.environ.get("OSS_SLH_BACKEND")
         os.environ["OSS_SLH_BACKEND"] = "pure"   # and liboqs, if present, is not used
         try:
-            pub = C.PublicKeys("lungo", {"ed25519": b"\x02" + b"\x00" * 31, "ml-dsa-65": b"\x00" * 1952,
+            pub = C.PublicKeys("lungo", {"ed25519": bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"), "ml-dsa-65": b"\x00" * 1952,
                                          "slh-dsa-sha2-128s": b"\x00" * 32})
             seal = build(3, [(1, b"\x00" * 64), (3, b"\x00" * 3309), (5, b"\x00" * 7856)])
             r = verify(DATA, seal, pub)

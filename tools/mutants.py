@@ -73,6 +73,15 @@ MUTANTS = [
     ("M47", CLI, '    if twice:', '    if False:', 0, "CLI: option given twice accepted"),
     ("M48", CLI, 'code in ("BACKEND_UNAVAILABLE", "TIME_NOT_CHECKED")', 'code in ("BACKEND_UNAVAILABLE",)', 0, "CLI: exit of a stamp not checked"),
     ("M49", STAMP, '    if token is None:', '    if token is None and anchors is None:', 0, "seal without a stamp handed to the token check"),
+    ("M50", CORE, 'if a == "ed25519" and kind == "oss-public-keys" else None', 'if False else None', 0, "a key of small or mixed order is loaded"),
+    ("M51", CORE, 'if _ed25519_key_problem(pk) or ed25519_order.r_problem(sig):', 'if ed25519_order.r_problem(sig):', 0,
+     "the primitive takes a key of small or mixed order"),
+    ("M52", CORE, 'if _ed25519_key_problem(pk) or ed25519_order.r_problem(sig):', 'if _ed25519_key_problem(pk):', 0,
+     "an R of small order is accepted"),
+    ("M53", CORE, 'jsonio.json_loads_bounded(t.decode("utf-8"))', 'json.loads(t.decode("utf-8"))', 0,
+     "the depth at which a JWK is recognised is the one of the Python in use"),
+    ("M54", CLI, 'read_regular(path, MAX_INPUT)', 'open(path, "rb").read()', 0, "a FIFO blocks the reader, a device has no end"),
+    ("M55", CLI, 'if len(data) > MAX_INPUT:', 'if False:', 0, "standard input has no limit"),
 ]
 
 

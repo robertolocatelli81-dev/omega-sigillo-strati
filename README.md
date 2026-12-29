@@ -63,35 +63,36 @@ memory: a crash is never reported as "not valid").
 | `medio` | Ed25519 + ML-DSA-65 | 3 385 | curves fall, or lattices fall |
 | `lungo` | Ed25519 + ML-DSA-65 + SLH-DSA-SHA2-128s | 11 244 | curves **and** lattices fall (the hash-based layer holds) |
 
-## Bench (measured 2026-12-12, `bench/bench.py` → `bench/results.json`)
+## Bench (measured 2026-12-29, `bench/bench.py` → `bench/results.json`)
 
-One x86_64 machine, Python 3.11.2, cryptography 51.0.1; times are medians of 300 (single algorithms), 100 (combined) or,
-with SLH-DSA, 3 signing and 5 verification runs (10 with liboqs 0.16.0, generic build), message 1 KiB; p25–p75 in `results.json`. Each verifier passed a positive control first (valid
-accepted, tampered refused).
+One x86_64 machine, Python 3.11.2, cryptography 51.0.1, with other work running on it (load 3.8 on 8 cores; the medians of
+a second run were up to 1.65 times these): compare the rows, they are not the speed of an idle machine. Medians of 300
+runs (single algorithms), 100 (combined) or, with SLH-DSA, 3 signing and 5 verification runs (10 with liboqs 0.17.0),
+message 1 KiB; p25–p75 in `results.json`. Each verifier passed a positive control first (valid accepted, tampered refused).
 
 | scheme | public key B | signature B | sign ms | verify ms |
 |---|---:|---:|---:|---:|
-| ECDSA P-256 | 65 | 71 | 0.039 | 0.100 |
-| ECDSA P-384 | 97 | 103 | 0.563 | 1.32 |
-| Ed25519 | 32 | 64 | 0.036 | 0.109 |
-| ML-DSA-44 | 1 312 | 2 420 | 0.188 | 0.070 |
-| ML-DSA-65 | 1 952 | 3 309 | 0.271 | 0.103 |
-| ML-DSA-87 | 2 592 | 4 627 | 0.418 | 0.173 |
-| SLH-DSA-SHA2-128s (pure Python) | 32 | 7 856 | 3 287 | 3.38 |
-| SLH-DSA-SHA2-128f (pure Python) | 32 | 17 088 | 151 | 9.34 |
-| Composite RFC 10073 MLDSA65-ECDSA-P384 (cryptovalid) | 2 049 | 3 413 | 5.13 ¹ | 1.50 |
-| Composite RFC 10073 MLDSA65-Ed25519 | 1 984 | 3 373 | 0.409 | 0.233 |
-| cryptovalid SPEC §15 two-field hybrid Ed25519+ML-DSA-65 | 1 984 | 3 373 | 0.355 | 0.209 |
-| **LBS base** | 1 344 | 2 496 | 0.572 ¹ | 0.290 |
-| **LBS medio** | 1 984 | 3 385 | 0.787 ¹ | 0.335 |
-| **LBS lungo** (SLH-DSA pure Python) | 2 016 | 11 244 | 3 275 ¹ | 3.66 |
-| SLH-DSA-SHA2-128s (liboqs C) | 32 | 7 856 | 562 | 0.558 |
-| **LBS lungo** (SLH-DSA liboqs) | 2 016 | 11 244 | 565 ¹ | 0.913 |
+| ECDSA P-256 | 65 | 71 | 0.048 | 0.126 |
+| ECDSA P-384 | 97 | 103 | 0.677 | 1.61 |
+| Ed25519 | 32 | 64 | 0.049 | 0.136 |
+| ML-DSA-44 | 1 312 | 2 420 | 0.245 | 0.080 |
+| ML-DSA-65 | 1 952 | 3 309 | 0.389 | 0.127 |
+| ML-DSA-87 | 2 592 | 4 627 | 0.482 | 0.210 |
+| SLH-DSA-SHA2-128s (pure Python) | 32 | 7 856 | 3 714 | 4.16 |
+| SLH-DSA-SHA2-128f (pure Python) | 32 | 17 088 | 172 | 10.53 |
+| Composite RFC 10073 MLDSA65-ECDSA-P384 (cryptovalid) | 2 049 | 3 413 | 6.18 ¹ | 1.79 |
+| Composite RFC 10073 MLDSA65-Ed25519 | 1 984 | 3 373 | 0.426 | 0.448 |
+| cryptovalid SPEC §15 two-field hybrid Ed25519+ML-DSA-65 | 1 984 | 3 373 | 0.417 | 0.248 |
+| **LBS base** | 1 344 | 2 496 | 1.03 ¹ | 0.686 |
+| **LBS medio** | 1 984 | 3 385 | 1.27 ¹ | 0.807 |
+| **LBS lungo** (SLH-DSA pure Python) | 2 016 | 11 244 | 3 938 ¹ | 4.94 |
+| SLH-DSA-SHA2-128s (liboqs C) | 32 | 7 856 | 676 | 0.587 |
+| **LBS lungo** (SLH-DSA liboqs) | 2 016 | 11 244 | 629 ¹ | 1.74 |
 
 ¹ includes the verification the signer runs before returning the seal.
 
-1 MiB message (median ms, sign / verify): Composite MLDSA65-Ed25519 2.03 / 1.84; LBS medio 16.82 / 8.08;
-LBS base 16.60 / 7.92. LBS signs the data in full with each algorithm (no shared prehash): on large data it is slower.
+1 MiB message (median ms, sign / verify): Composite MLDSA65-Ed25519 2.47 / 2.60; LBS medio 22.59 / 10.30;
+LBS base 19.49 / 10.17. LBS signs the data in full with each algorithm (no shared prehash): on large data it is slower.
 
 Attacks run against each verifier (the attacker holds the private key of the broken family and forges on new data):
 
@@ -127,24 +128,25 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   read 2026-12-11. **Loses** on standardisation: RFC 10073 is an IETF Proposed Standard, LBS is a format of this
   repository.
 - **LBS lungo:** the only scheme measured here that refuses forgery when curves and lattices both fall; it costs 11 244
-  B and 565 ms to sign with liboqs (3 275 ms with the pure-Python library). No JOSE/COSE identifier exists for SLH-DSA yet, so
+  B and 629 ms to sign with liboqs (3 938 ms with the pure-Python library). No JOSE/COSE identifier exists for SLH-DSA yet, so
   `lungo` is native format only.
 - **vs the §15 two-field hybrid:** same bytes and speed class; LBS refuses stripping and component reuse by
   construction; §15 does it when the verifier pins the PQ key or a manifest claims it, as its rule 4 states.
 
 ## What is verified, and how
 
-- 130 Python tests with both SLH-DSA backends and pq-scitt, none skipped (128 without liboqs, 8 of them skipped; 124
+- 134 Python tests with both SLH-DSA backends and pq-scitt, none skipped (132 without liboqs, 8 of them skipped; 128
   with `cryptography` alone, 19 of them skipped; counted 2026-12-29), unit + generative (every truncation, every value of every header byte, random bit
   flips, layer removal/duplication/swap/transplant, key substitution, profile downgrade, key-file mutations at every level,
-  JWS/COSE structure mutations, CBOR round trips). Mutation run: **49 of 49 mutants killed** (`tools/mutants.py`,
+  JWS/COSE structure mutations, CBOR round trips). Mutation run: **55 of 55 mutants killed** (`tools/mutants.py`,
   result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51 more mutants by hand: the 9 that survived
   for lack of a test now have one (`tests/test_review_20261211.py`), 3 are equivalent; the review of 2026-12-12 ran
   30 more on the liboqs lines and on its own fixes: the 9 that survived now have a test
   (`tests/test_review_20261212.py`), none is left alive.
-- Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) are verified by an
-  **independent verifier in JavaScript** (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 26 of 26
-  expectations met, including the SLH-DSA layer produced by a different SLH-DSA implementation.
+- Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) and `vectors/oss-0.2.0.json` (keys of
+  small and mixed order, `R` outside the subgroup, stamped seals) are verified by an **independent verifier in JavaScript**
+  (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 41 of 41 expectations met, including the SLH-DSA layer
+  produced by a different SLH-DSA implementation.
 - Run on macOS ARM64 (2026-12-29): Python 3.10 to 3.14, with `cryptography` alone and with slh-dsa and pq-scitt; on
   Linux x86_64 (2026-12-29): Python 3.11 with liboqs 0.17.0 (built with SLH-DSA-SHA2-128s only), slh-dsa and pq-scitt.
 - Version 0.1.0, run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
@@ -174,13 +176,14 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   short SLH-DSA signature, fixed in 0.17.0, its PR #2587).
 - The "hash broken" rows are simulations (a 16-bit truncation of the prehash) of the composite and of the §15 model
   only, not an attack on SHA-2; nothing in LBS was weakened (note ² above).
-- Times come from one machine and one run of the bench.
+- Times come from one machine and one run of the bench. An LBS verification includes the check of `R` in Python (SPEC §7);
+  the check of a public key runs once per key and process, and is not in these medians.
 - A seal signs data only. It refuses to sign certificates, certificate requests, public keys, JWKs, OpenSSH keys and
   certificates and its own key files in the forms SPEC §1.1 lists; other forms are not recognised (SPEC §1.1 rule 4),
   and ordinary text that quotes a PEM header line in its first 64 KiB is refused.
 - No key management or revocation: the verifier must pin the right public keys.
 - The time of a stamped seal rests on the TSA, whose signature is classical (RSA, for the DigiCert one tried). Its
   certificates are not checked for revocation, and a stamp is not renewed. The JWS and COSE forms carry no stamp, and the
-  JavaScript verifier reads the seal, not the stamped form.
+  JavaScript verifier does not read the token: for a stamped seal whose seal is valid it answers `TIME_NOT_CHECKED`.
 
 Licence: Apache-2.0 (see LICENSE, NOTICE).

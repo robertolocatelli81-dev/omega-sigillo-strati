@@ -14,6 +14,7 @@ import subprocess
 import sys
 
 from . import __version__
+from ._nucleo.files import ReadRefused, read_regular
 from .containers import sign_cose, sign_jws, verify_cose, verify_jws
 from .core import PROFILE_ID, Result, SealError, generate, load_keys, load_public_keys, sign
 from .stamp import MAGIC_STAMPED, attach_stamp, time_request, verify_stamped
@@ -37,14 +38,23 @@ class _Fail(Exception):
         self.rc, self.msg = rc, msg
 
 
+MAX_INPUT = 1 << 32   # bytes of one file or of standard input
+
+
 def _read(path: str) -> bytes:
     if path == "-":
-        return sys.stdin.buffer.read()
-    if not os.path.exists(path):
-        raise _Fail(EXIT_MALFORMED, f"file not found: {path}")
+        data = bytearray()
+        while chunk := sys.stdin.buffer.read(1 << 20):   # read(MAX_INPUT) would reserve it all
+            data += chunk
+            if len(data) > MAX_INPUT:
+                raise _Fail(EXIT_NOT_EXECUTABLE, f"standard input is longer than {MAX_INPUT} bytes")
+        return bytes(data)
     try:
-        with open(path, "rb") as f:
-            return f.read()
+        return read_regular(path, MAX_INPUT)
+    except FileNotFoundError:
+        raise _Fail(EXIT_MALFORMED, f"file not found: {path}") from None
+    except ReadRefused as e:
+        raise _Fail(EXIT_NOT_EXECUTABLE, f"cannot read {e}") from None
     except OSError as e:
         raise _Fail(EXIT_NOT_EXECUTABLE, f"cannot read {path}: {e.strerror}") from None
 

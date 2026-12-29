@@ -161,7 +161,8 @@ class TestJWS(unittest.TestCase):
         self.assertGreater(n, 250)
 
     def test_lungo_has_no_container(self):
-        pub = C.PublicKeys("lungo", {"ed25519": b"\x02" + b"\x00" * 31, "ml-dsa-65": b"\x00" * 1952, "slh-dsa-sha2-128s": b"\x00" * 32})
+        pub = C.PublicKeys("lungo", {"ed25519": bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"), "ml-dsa-65": b"\x00" * 1952,
+                                     "slh-dsa-sha2-128s": b"\x00" * 32})
         self.assertEqual(verify_jws(DATA, self.j, pub).code, "NO_IANA_ID")
         self.assertEqual(verify_cose(DATA, b"\x80", pub).code, "NO_IANA_ID")
 

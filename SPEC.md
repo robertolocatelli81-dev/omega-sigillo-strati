@@ -1,7 +1,8 @@
 # omega-sigillo-strati — Layered Bound Seal (LBS), specification v0.2.0
 
 Status: draft of this repository, 2026-12-29. v0.2.0 adds the stamped seal of §10; seals, key files and containers are
-those of v0.1.0, and the version they carry stays `0.1.0`. Not an IETF or NIST document. The native format is OURS and therefore
+those of v0.1.0, and the version they carry stays `0.1.0`. v0.2.0 refuses more: an Ed25519 key of mixed order (§6), an
+Ed25519 `R` that is not canonical or of small order (§7), JSON nested deeper than 512 levels (§6). Not an IETF or NIST document. The native format is OURS and therefore
 **closed by construction**: anything this text does not allow is refused with a named reason.
 
 The key words MUST, MUST NOT, SHOULD are used as in RFC 2119 / RFC 8174.
@@ -28,7 +29,7 @@ key and in its own field, all bound to the full set of public keys, algorithm id
 4. Recognition is best effort, only for the forms of rule 3 ("where recognisable"). A PEM armour with one of those
    labels is refused anywhere in the first 64 KiB, also inside other text: ordinary text that quotes such a header line
    is refused, and a JSON object with a top-level `kty` member is refused even when it is not a key. Not recognised:
-   such an object after the first 64 KiB, inside an archive, a document, a JSON array or nested member, in another
+   such an object after the first 64 KiB, nested deeper than 512 levels, inside an archive, a document, a JSON array or nested member, in another
    encoding (bare base64, UTF-16, PKCS#7) or in formats not listed (OpenPGP keys, RFC 4716 `SSH2 PUBLIC KEY` files);
    rule 1 still applies to the user.
 
@@ -54,7 +55,7 @@ final standard on 2026-12-29 (the NIST CSRC FIPS list shows FIPS 205, 204, 203 a
 | 3 | `lungo` | ed25519, ml-dsa-65, slh-dsa-sha2-128s | a third family that relies only on hash functions: still holds if curves and lattices both fall |
 
 Ed25519 is the classical layer of every profile: measured smaller than ECDSA P-256/P-384, much faster than P-384 and
-as fast as P-256 (two runs of the bench: Ed25519 verification 0.106 and 0.103 ms, P-256 0.109 and 0.100 ms), deterministic
+close to P-256 (two runs of the bench: Ed25519 verification 0.136 and 0.122 ms, P-256 0.126 and 0.110 ms), deterministic
 (no per-signature nonce from the RNG), one signature encoding (no `(r, n-s)` malleability of ECDSA).
 `slh-dsa-sha2-128s` was preferred to `-128f` for size (7 856 vs 17 088 B); signing is slower (bench).
 
@@ -97,7 +98,9 @@ Rules, each with its refusal reason:
 ## 6. Key files (closed JSON)
 
 UTF-8 JSON object, no duplicate member names, no other members, base64url without padding (RFC 4648 §5), canonical
-(re-encoding the decoded bytes gives the same text).
+(re-encoding the decoded bytes gives the same text). JSON is read closed, here and in §8.1: also refused are a byte order
+mark, more than 512 nested levels, an integer of more than 4 300 digits, a number that is not finite, a lone surrogate or a
+noncharacter in a string.
 
 Public keys: `{"format": "oss-public-keys", "version": "0.1.0", "profile": <name>, "keys": {<alg name>: <b64url pk>}}`
 — `keys` has exactly the algorithms of the profile, each of the length of §2.
@@ -110,8 +113,11 @@ are removed and full control is granted to OWNER RIGHTS (S-1-3-4), SYSTEM and Ad
 account named by the environment. A seal never contains private key bytes.
 
 Wrong member, type, length, encoding, profile or algorithm: `BAD_KEYS` with the reason in the text. An Ed25519 public
-key whose y is not canonical (y >= 2^255 - 19) or whose point has order 1, 2, 4 or 8 is `BAD_KEYS`: under such a key a
-signature can verify for data nobody signed (with the identity point, R = identity and S = 0 verify for any data).
+key is `BAD_KEYS` when it does not decode as RFC 8032 §5.1.3 says (y >= 2^255 - 19, x = 0 with the sign bit set, not on
+the curve), when its point has order 1, 2, 4 or 8, and when its point is outside the subgroup of order L (mixed order).
+Under a key of small order a signature can verify for data nobody signed (with the identity point, R = identity and S = 0
+verify for any data). Under a key of mixed order its owner can make a seal that is valid for a library on the cofactored
+equation of RFC 8032 §5.1.7 and not valid for one on the cofactorless equation.
 
 ## 7. Verification
 
@@ -120,7 +126,10 @@ Input: data (bytes), seal, pinned public keys. Steps in this order; the first fa
 2. parse the seal (§5) → reasons of §5;
 3. seal profile equal to the keys' profile → else `PROFILE_MISMATCH`;
 4. content rule §1.1 → `CONTENT_REFUSED`;
-5. verify every layer i over `M_i` with `pk_i` → any failure: `LAYER_INVALID` (the result lists every layer's outcome);
+5. verify every layer i over `M_i` with `pk_i` → any failure: `LAYER_INVALID` (the result lists every layer's outcome).
+   ed25519: `S < L`, `R` decodes as RFC 8032 §5.1.3 says and is not of small order, and the cofactorless equation
+   `[S]B = R + [k]A` holds. With A in the subgroup of order L (§6), a verifier on the cofactored equation gives the same
+   answer when it also refuses an `R` outside that subgroup;
 6. if a layer's algorithm cannot be evaluated here (no SLH-DSA backend, or a `cryptography` whose backend has no
    ML-DSA) → `BACKEND_UNAVAILABLE` (never "valid", never "not valid").
 
@@ -203,7 +212,8 @@ Verification, with the trust anchors of the TSA (PEM) given by the verifier:
    readable PEM certificates: `BAD_ANCHORS`. The token and its path follow rule 6 of `docs/TIMESTAMP.md` of pq-scitt
    0.5.0, which does this check;
 4. a stamped seal verified without anchors: `TIME_NOT_CHECKED`, and a seal without a stamp verified with anchors:
-   `TIME_MISSING`. Neither is "valid". Without pq-scitt installed: `BACKEND_UNAVAILABLE`.
+   `TIME_MISSING`. Neither is "valid". Without pq-scitt installed: `BACKEND_UNAVAILABLE`. An implementation that does not
+   read tokens, as `interop/js`, does steps 1 and 2 and answers `TIME_NOT_CHECKED`, never `OK`.
 
 A violation that is proved comes before a check that is missing: the result is `TIME_INVALID`, not
 `BACKEND_UNAVAILABLE`, when the token is wrong and a layer cannot be evaluated. The result adds `time` (the time of the

@@ -3,6 +3,10 @@ Copyright 2026 Roberto Locatelli
 
 Licensed under the Apache License, Version 2.0 (LICENSE). The licence choice can be changed by the author.
 
+src/sigillo_strati/_nucleo/ is omega-nucleo-comune v0.10.0 (https://github.com/robertolocatelli81-dev/omega-nucleo-comune,
+commit 4794457, same author), Apache-2.0, copied unmodified by its nucleo_sync.py with NUCLEO_MANIFEST.json (the sha256 of
+each file) and its own LICENSE and NOTICE.
+
 This product uses, without copying their code into this repository:
 
 - cryptography (https://github.com/pyca/cryptography), Apache-2.0 OR BSD-3-Clause: Ed25519, ML-DSA, X.509 parsing.

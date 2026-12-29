@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Roberto Locatelli
 """CLI: documented exit codes 0 / 1 / 2 / 74, private key file permissions, outputs."""
+import io
 import json
 import os
 import stat
@@ -218,6 +219,32 @@ class TestWindowsKeyWriter(unittest.TestCase):
             self.assertNotIn("text", seen, kw)       # no file left: neither the key nor an empty one
         seen = self._write(rc=5, said="a" * 300 + "b" * 200)   # of what icacls said, the last 200 characters only
         self.assertEqual(seen["msg"], "cannot restrict the private key file ACL: " + "b" * 200)
+
+    def test_only_regular_files_are_read(self):
+        """A FIFO without a writer blocked open() for ever; /dev/zero has no end. Windows: the NUL device."""
+        with tempfile.TemporaryDirectory() as d:
+            paths = [d, os.devnull]
+            if hasattr(os, "mkfifo"):
+                paths.append(os.path.join(d, "fifo"))
+                os.mkfifo(paths[-1])
+            for p in paths:
+                with self.assertRaises(cli._Fail) as e:
+                    cli._read(p)
+                self.assertEqual(e.exception.rc, 74, p)
+                self.assertIn("cannot read", e.exception.msg)
+            f = os.path.join(d, "f")
+            with open(f, "wb") as out:
+                out.write(b"12345")
+            for limit, ok in ((5, True), (4, False)):
+                with mock.patch.object(cli, "MAX_INPUT", limit):
+                    for path in (f, "-"):
+                        with mock.patch.object(cli.sys, "stdin", mock.Mock(buffer=io.BytesIO(b"12345"))):
+                            if ok:
+                                self.assertEqual(cli._read(path), b"12345")
+                            else:
+                                with self.assertRaises(cli._Fail) as e:
+                                    cli._read(path)
+                                self.assertEqual(e.exception.rc, 74, path)
 
     def _system_directory(self, answer, n=None):
         """cli._icacls() with a kernel32 whose GetSystemDirectoryW writes `answer` and returns n (default: its length)"""

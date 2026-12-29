@@ -11,7 +11,10 @@ import os
 import re
 import struct
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
+
+from ._nucleo import ed25519_order, jsonio
 
 SPEC_VERSION = "0.1.0"
 MAGIC = b"OSS"
@@ -64,31 +67,11 @@ def unb64u(s, what: str) -> bytes:
     return raw
 
 
-def _no_dupes(pairs):
-    d = {}
-    for k, v in pairs:
-        if k in d:
-            raise ValueError(f"duplicate member {k!r}")
-        d[k] = v
-    return d
-
-
 def strict_json(text, code: str):
-    if isinstance(text, (bytes, bytearray)):
-        try:
-            text = bytes(text).decode("utf-8")
-        except UnicodeDecodeError:
-            raise SealError(code, "not UTF-8") from None
-    if not isinstance(text, str):
-        raise SealError(code, f"expected JSON text, got {type(text).__name__}")
     try:
-        return json.loads(text, object_pairs_hook=_no_dupes, parse_constant=_bad_constant)
-    except (ValueError, RecursionError) as e:
+        return jsonio.json_loads_strict(text)
+    except jsonio.JsonRefused as e:
         raise SealError(code, f"not valid JSON: {str(e)[:100]}") from None
-
-
-def _bad_constant(c):
-    raise ValueError(f"{c} is not JSON")
 
 
 # ── primitives (backend: cryptography; SLH-DSA: liboqs in C if its shared library is found, else pure-Python slh-dsa) ──
@@ -246,15 +229,9 @@ def _private_from_bytes(name: str, raw: bytes):
     raise SealError("BAD_KEYS", f"unknown algorithm {name!r}")
 
 
-_P25519 = 2 ** 255 - 19
-# y of the Ed25519 points of order 1, 2, 4 and 8: under such a public key a signature verifies for messages nobody signed
-_SMALL_ORDER_Y = {0, 1, _P25519 - 1, 2707385501144840649318225287225658788936804267575313519463743609750303402022,
-                  _P25519 - 2707385501144840649318225287225658788936804267575313519463743609750303402022}
-
-
-def _weak_ed25519(pk: bytes) -> bool:
-    y = int.from_bytes(pk, "little") & ((1 << 255) - 1)
-    return y >= _P25519 or y in _SMALL_ORDER_Y   # non-canonical encoding, or a point of small order
+@lru_cache(maxsize=1024)   # one scalar multiplication in Python per key
+def _ed25519_key_problem(pk: bytes) -> Optional[str]:
+    return ed25519_order.key_problem(pk)
 
 
 _PRIV_LEN = {"ed25519": 32, "ml-dsa-44": 32, "ml-dsa-65": 32, "slh-dsa-sha2-128s": 64}
@@ -306,6 +283,8 @@ def verify1(name: str, pk: bytes, msg: bytes, sig: bytes, ctx: Optional[bytes] =
     try:
         if name == "ed25519":
             from cryptography.hazmat.primitives.asymmetric import ed25519
+            if _ed25519_key_problem(pk) or ed25519_order.r_problem(sig):   # SPEC §6 and §7
+                return False
             ed25519.Ed25519PublicKey.from_public_bytes(pk).verify(sig, msg)
             return True
         if name.startswith("ml-dsa"):
@@ -400,8 +379,9 @@ def _parse_key_file(obj, kind: str):
         n = _PRIV_LEN[a] if kind == "oss-private-keys" else ALGS[ALG_ID[a]][1]
         if len(raw) != n:
             raise SealError("BAD_KEYS", f"key {a}: {len(raw)} bytes, expected {n}")
-        if a == "ed25519" and kind == "oss-public-keys" and _weak_ed25519(raw):
-            raise SealError("BAD_KEYS", "key ed25519: small-order or non-canonical point (SPEC §6)")
+        problem = _ed25519_key_problem(raw) if a == "ed25519" and kind == "oss-public-keys" else None
+        if problem:
+            raise SealError("BAD_KEYS", f"key ed25519: {problem} (SPEC §6)")
         out[a] = raw
     return d["profile"], out
 
@@ -448,7 +428,7 @@ def _der_prefix(data: bytes) -> bytes:
 
 def _ssh_blob_type(b64: bytes) -> bytes:
     try:
-        blob = base64.b64decode(b64, validate=True)
+        blob = base64.b64decode(b64, validate=True)   # classe-ok: C184 it recognises keys to refuse them: every spelling
     except (binascii.Error, ValueError):
         return b""
     n = int.from_bytes(blob[:4], "big")
@@ -480,8 +460,8 @@ def content_refusal(data: bytes) -> Optional[str]:
     s = t.lstrip()[:1]
     if s == b"{" and len(data) <= 1 << 20:
         try:
-            d = json.loads(t.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError, RecursionError):
+            d = jsonio.json_loads_bounded(t.decode("utf-8"))
+        except ValueError:   # JsonTooDeep is one
             return None
         if isinstance(d, dict):
             if "kty" in d:

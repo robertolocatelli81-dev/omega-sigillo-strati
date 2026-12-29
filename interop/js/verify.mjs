@@ -3,7 +3,8 @@
 // Independent verifier of omega-sigillo-strati vectors (SPEC.md v0.1.0): native seal, JWS General JSON, COSE_Sign.
 // Written from SPEC.md, not from the Python code. Primitives: @noble/curves (Ed25519, strict RFC 8032: zip215 false),
 // @noble/post-quantum (ML-DSA FIPS 204, SLH-DSA FIPS 205); SHA-512 from node:crypto.
-// Usage: node verify.mjs vectors/oss-0.1.0.json      exit 0 = every expectation met, 1 = a mismatch
+// A stamped seal (SPEC 10): the seal inside is verified, the token is not read, and the answer is never OK.
+// Usage: node verify.mjs vectors/oss-0.1.0.json [more files]      exit 0 = every expectation met, 1 = a mismatch
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -21,8 +22,12 @@ const b64u = (s) => { if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error('BAD_B64'
 const sha512 = (b) => Uint8Array.from(createHash('sha512').update(b).digest());
 const eq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+// canonical, not of small order, in the subgroup of order L (SPEC 6)
+function subgroup(b) { try { const P = ed25519.Point.fromBytes(b, false); return !P.isSmallOrder() && P.isTorsionFree(); } catch { return false; } }
+
 function prim(name, pk, msg, sig, ctx) {
   try {
+    if (name === 'ed25519' && !subgroup(sig.subarray(0, 32))) return false;   // noble uses the cofactored equation (SPEC 7)
     if (name === 'ed25519') return ed25519.verify(sig, msg, pk, { zip215: false });
     const o = { context: ctx };
     if (name === 'ml-dsa-44') return ml_dsa44.verify(sig, msg, pk, o);
@@ -40,6 +45,7 @@ function loadPub(j) {
   if (JSON.stringify(Object.keys(j.keys).sort()) !== JSON.stringify([...names].sort())) throw new Error('BAD_KEYS');
   const keys = {};
   for (const n of names) { keys[n] = b64u(j.keys[n]); if (keys[n].length !== ALGS[ID[n]][1]) throw new Error('BAD_KEYS'); }
+  if (!subgroup(keys.ed25519)) throw new Error('BAD_KEYS');
   return { pid, keys };
 }
 
@@ -77,6 +83,15 @@ function verifyNative(data, seal, pub) {
     return prim(name, pub.keys[name], m, sig, enc.encode('OSS-v1/' + name));
   });
   return ok.every(Boolean) ? 'OK' : 'LAYER_INVALID';
+}
+
+function verifyStamped(data, blob, pub) {
+  if (blob[0] !== 0x4f || blob[1] !== 0x53 || blob[2] !== 0x54 || blob[3] !== 1) return verifyNative(data, blob, pub);
+  if (blob.length < 8) return 'TRUNCATED';
+  const n = Buffer.from(blob.subarray(4, 8)).readUInt32BE();
+  if (n < 1 || n > 1 << 20) return 'TIME_INVALID';
+  const code = verifyNative(data, blob.subarray(8 + n), pub);
+  return code === 'OK' ? 'TIME_NOT_CHECKED' : code;
 }
 
 const JOSE = { Ed25519: 'ed25519', 'ML-DSA-44': 'ml-dsa-44', 'ML-DSA-65': 'ml-dsa-65' };
@@ -140,10 +155,11 @@ function verifyCOSE(data, blob, pub) {
   return Object.values(seen).every(Boolean) ? 'OK' : 'LAYER_INVALID';
 }
 
-const V = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-const data = hex(V.data_hex);
 let bad = 0, n = 0;
 const check = (what, got, want) => { n++; const ok = got === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}: ${got}${ok ? '' : ' (expected ' + want + ')'}`); };
+for (const file of process.argv.slice(2)) {
+const V = JSON.parse(readFileSync(file, 'utf8'));
+const data = hex(V.data_hex);
 for (const [p, e] of Object.entries(V.profiles)) {
   const pub = loadPub(e.public_keys);
   check(`${p} binding`, Buffer.from(binding(pub)).toString('hex') === e.binding_hex ? 'OK' : 'MISMATCH', 'OK');
@@ -156,8 +172,12 @@ for (const [p, e] of Object.entries(V.profiles)) {
   }
 }
 for (const c of V.negative) {
+  let got;
   const pk = (V.extra_public_keys || {})[c.keys] || V.profiles[c.keys].public_keys;
-  check(`negative: ${c.what}`, verifyNative(hex(c.data_hex), hex(c.seal_hex), loadPub(pk)), c.code);
+  try { got = verifyStamped(hex(c.data_hex), hex(c.seal_hex), loadPub(pk)); } catch (e) { got = e.message; }
+  check(`negative: ${c.what}`, got, c.code);
 }
+}
+if (!n) { console.error('usage: node verify.mjs <vectors.json> ...'); process.exit(2); }
 console.log(`${n - bad}/${n} expectations met`);
 process.exit(bad ? 1 : 0);

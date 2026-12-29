@@ -27,3 +27,9 @@ sigillo = "sigillo_strati.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"sigillo_strati._nucleo" = ["LICENSE", "NOTICE", "NUCLEO_MANIFEST.json"]
+
+[tool.ruff]
+extend-exclude = ["src/sigillo_strati/_nucleo"]   # copied unmodified
