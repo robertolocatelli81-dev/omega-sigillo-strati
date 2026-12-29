@@ -6,47 +6,47 @@
    "breaks": "binding without profile id",
    "killed": true,
    "rc": 1,
-   "seconds": 12.0,
-   "last": "FAILED (failures=1, skipped=8)"
+   "seconds": 8.5,
+   "last": "FAILED (failures=3, skipped=8)"
   },
   {
    "id": "M02",
    "breaks": "binding without public keys",
    "killed": true,
    "rc": 1,
-   "seconds": 12.0,
-   "last": "FAILED (failures=5, skipped=8)"
+   "seconds": 8.6,
+   "last": "FAILED (failures=7, skipped=8)"
   },
   {
    "id": "M03",
    "breaks": "signed bytes without binding B",
    "killed": true,
    "rc": 1,
-   "seconds": 12.3,
-   "last": "FAILED (failures=2, skipped=8)"
+   "seconds": 8.6,
+   "last": "FAILED (failures=4, skipped=8)"
   },
   {
    "id": "M04",
    "breaks": "signed bytes without profile and layer index",
    "killed": true,
    "rc": 1,
-   "seconds": 11.8,
-   "last": "FAILED (failures=1, skipped=8)"
+   "seconds": 8.9,
+   "last": "FAILED (failures=3, skipped=8)"
   },
   {
    "id": "M05",
    "breaks": "one valid layer is enough (OR)",
    "killed": true,
    "rc": 1,
-   "seconds": 11.5,
-   "last": "FAILED (failures=11, skipped=8)"
+   "seconds": 8.3,
+   "last": "FAILED (failures=12, skipped=8)"
   },
   {
    "id": "M06",
    "breaks": "no profile pin (downgrade)",
    "killed": true,
    "rc": 1,
-   "seconds": 12.0,
+   "seconds": 8.8,
    "last": "FAILED (failures=2, errors=2, skipped=8)"
   },
   {
@@ -54,7 +54,7 @@
    "breaks": "layer order not checked",
    "killed": true,
    "rc": 1,
-   "seconds": 11.5,
+   "seconds": 7.4,
    "last": "FAILED (failures=2, errors=1, skipped=8)"
   },
   {
@@ -62,7 +62,7 @@
    "breaks": "trailing bytes accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 11.6,
+   "seconds": 7.7,
    "last": "FAILED (failures=4, skipped=8)"
   },
   {
@@ -70,7 +70,7 @@
    "breaks": "signature length not checked",
    "killed": true,
    "rc": 1,
-   "seconds": 9.6,
+   "seconds": 7.9,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -78,23 +78,23 @@
    "breaks": "no ML-DSA/SLH-DSA context",
    "killed": true,
    "rc": 1,
-   "seconds": 9.9,
-   "last": "FAILED (failures=2, skipped=8)"
+   "seconds": 9.0,
+   "last": "FAILED (failures=3, skipped=8)"
   },
   {
    "id": "M11",
    "breaks": "content rule disabled (would sign certificates/keys)",
    "killed": true,
    "rc": 1,
-   "seconds": 9.3,
-   "last": "FAILED (failures=5, skipped=8)"
+   "seconds": 7.6,
+   "last": "FAILED (failures=6, skipped=8)"
   },
   {
    "id": "M12",
    "breaks": "key file: unknown members accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.9,
+   "seconds": 8.4,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -102,7 +102,7 @@
    "breaks": "non-canonical base64url accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.5,
+   "seconds": 8.7,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -110,7 +110,7 @@
    "breaks": "missing backend reported as valid",
    "killed": true,
    "rc": 1,
-   "seconds": 8.3,
+   "seconds": 8.0,
    "last": "FAILED (failures=6, skipped=8)"
   },
   {
@@ -118,15 +118,15 @@
    "breaks": "primitive failure read as success",
    "killed": true,
    "rc": 1,
-   "seconds": 7.5,
-   "last": "FAILED (failures=24, skipped=8)"
+   "seconds": 8.0,
+   "last": "FAILED (failures=25, skipped=8)"
   },
   {
    "id": "M16",
    "breaks": "sign without self-check",
    "killed": true,
    "rc": 1,
-   "seconds": 7.7,
+   "seconds": 8.4,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -134,7 +134,7 @@
    "breaks": "truncated signature not detected",
    "killed": true,
    "rc": 1,
-   "seconds": 7.8,
+   "seconds": 8.7,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -142,7 +142,7 @@
    "breaks": "JWS: unknown crit accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.3,
+   "seconds": 9.1,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -150,7 +150,7 @@
    "breaks": "JWS: stripped/added signature accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.5,
+   "seconds": 9.3,
    "last": "FAILED (errors=2, skipped=8)"
   },
   {
@@ -158,7 +158,7 @@
    "breaks": "JWS: binding not compared",
    "killed": true,
    "rc": 1,
-   "seconds": 8.1,
+   "seconds": 9.3,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -166,7 +166,7 @@
    "breaks": "COSE: stripped/added signature accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.1,
+   "seconds": 10.1,
    "last": "FAILED (errors=1, skipped=8)"
   },
   {
@@ -174,7 +174,7 @@
    "breaks": "COSE: binding not compared",
    "killed": true,
    "rc": 1,
-   "seconds": 8.7,
+   "seconds": 10.4,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -182,7 +182,7 @@
    "breaks": "COSE: unknown crit accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 9.0,
+   "seconds": 10.0,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -190,7 +190,7 @@
    "breaks": "COSE: unprotected alg accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.5,
+   "seconds": 10.6,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -198,7 +198,7 @@
    "breaks": "containers: ML-DSA context not empty (RFC 9964)",
    "killed": true,
    "rc": 1,
-   "seconds": 7.8,
+   "seconds": 9.5,
    "last": "FAILED (failures=1, errors=4, skipped=8)"
   },
   {
@@ -206,7 +206,7 @@
    "breaks": "CBOR: duplicate map keys accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.6,
+   "seconds": 11.2,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -214,7 +214,7 @@
    "breaks": "CLI: exit 2 lost",
    "killed": true,
    "rc": 1,
-   "seconds": 7.9,
+   "seconds": 11.7,
    "last": "FAILED (failures=3, skipped=8)"
   },
   {
@@ -222,7 +222,7 @@
    "breaks": "CLI: private key file world-readable",
    "killed": true,
    "rc": 1,
-   "seconds": 7.2,
+   "seconds": 11.8,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -230,7 +230,7 @@
    "breaks": "CLI: exit 74 lost",
    "killed": true,
    "rc": 1,
-   "seconds": 7.5,
+   "seconds": 11.6,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -238,7 +238,7 @@
    "breaks": "JWS: parameter in both headers accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 7.4,
+   "seconds": 10.8,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -246,7 +246,7 @@
    "breaks": "stamp not bound to the public keys",
    "killed": true,
    "rc": 1,
-   "seconds": 7.2,
+   "seconds": 11.3,
    "last": "FAILED (failures=6, skipped=8)"
   },
   {
@@ -254,7 +254,7 @@
    "breaks": "stamp without the data",
    "killed": true,
    "rc": 1,
-   "seconds": 6.9,
+   "seconds": 10.8,
    "last": "FAILED (failures=6, skipped=8)"
   },
   {
@@ -262,7 +262,7 @@
    "breaks": "stamp without the seal",
    "killed": true,
    "rc": 1,
-   "seconds": 7.0,
+   "seconds": 11.3,
    "last": "FAILED (failures=6, skipped=8)"
   },
   {
@@ -270,7 +270,7 @@
    "breaks": "missing stamp not said",
    "killed": true,
    "rc": 1,
-   "seconds": 7.0,
+   "seconds": 15.2,
    "last": "FAILED (failures=2, skipped=8)"
   },
   {
@@ -278,15 +278,15 @@
    "breaks": "stamp ignored without anchors",
    "killed": true,
    "rc": 1,
-   "seconds": 8.1,
-   "last": "FAILED (failures=2, skipped=8)"
+   "seconds": 14.8,
+   "last": "FAILED (failures=3, skipped=8)"
   },
   {
    "id": "M36",
    "breaks": "token from the future accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.4,
+   "seconds": 14.3,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -294,7 +294,7 @@
    "breaks": "bound of the clocks",
    "killed": true,
    "rc": 1,
-   "seconds": 9.2,
+   "seconds": 13.5,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -302,7 +302,7 @@
    "breaks": "invalid seal hidden by a good stamp",
    "killed": true,
    "rc": 1,
-   "seconds": 8.6,
+   "seconds": 14.0,
    "last": "FAILED (failures=5, skipped=8)"
   },
   {
@@ -310,7 +310,7 @@
    "breaks": "wrong token not said when a layer is not evaluated",
    "killed": true,
    "rc": 1,
-   "seconds": 8.9,
+   "seconds": 15.1,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -318,15 +318,15 @@
    "breaks": "short header not refused",
    "killed": true,
    "rc": 1,
-   "seconds": 9.0,
-   "last": "FAILED (errors=2, skipped=8)"
+   "seconds": 15.5,
+   "last": "FAILED (errors=3, skipped=8)"
   },
   {
    "id": "M41",
    "breaks": "bound of the token",
    "killed": true,
    "rc": 1,
-   "seconds": 8.8,
+   "seconds": 14.6,
    "last": "FAILED (errors=1, skipped=8)"
   },
   {
@@ -334,15 +334,15 @@
    "breaks": "empty token read",
    "killed": true,
    "rc": 1,
-   "seconds": 8.4,
-   "last": "FAILED (failures=1, skipped=8)"
+   "seconds": 13.7,
+   "last": "FAILED (failures=2, skipped=8)"
   },
   {
    "id": "M43",
    "breaks": "attach without its check",
    "killed": true,
    "rc": 1,
-   "seconds": 8.6,
+   "seconds": 12.4,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -350,7 +350,7 @@
    "breaks": "request for an invalid seal",
    "killed": true,
    "rc": 1,
-   "seconds": 8.3,
+   "seconds": 12.1,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -358,7 +358,7 @@
    "breaks": "accuracy of the token left out",
    "killed": true,
    "rc": 1,
-   "seconds": 8.4,
+   "seconds": 12.5,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -366,7 +366,7 @@
    "breaks": "CLI: anchors ignored for JWS and COSE",
    "killed": true,
    "rc": 1,
-   "seconds": 8.2,
+   "seconds": 11.9,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -374,7 +374,7 @@
    "breaks": "CLI: option given twice accepted",
    "killed": true,
    "rc": 1,
-   "seconds": 8.3,
+   "seconds": 11.2,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -382,7 +382,7 @@
    "breaks": "CLI: exit of a stamp not checked",
    "killed": true,
    "rc": 1,
-   "seconds": 9.1,
+   "seconds": 10.8,
    "last": "FAILED (failures=1, skipped=8)"
   },
   {
@@ -390,15 +390,63 @@
    "breaks": "seal without a stamp handed to the token check",
    "killed": true,
    "rc": 1,
-   "seconds": 9.2,
+   "seconds": 10.3,
    "last": "FAILED (failures=3, skipped=8)"
+  },
+  {
+   "id": "M50",
+   "breaks": "a key of small or mixed order is loaded",
+   "killed": true,
+   "rc": 1,
+   "seconds": 10.1,
+   "last": "FAILED (failures=2, skipped=8)"
+  },
+  {
+   "id": "M51",
+   "breaks": "the primitive takes a key of small or mixed order",
+   "killed": true,
+   "rc": 1,
+   "seconds": 10.2,
+   "last": "FAILED (failures=1, skipped=8)"
+  },
+  {
+   "id": "M52",
+   "breaks": "an R of small order is accepted",
+   "killed": true,
+   "rc": 1,
+   "seconds": 10.0,
+   "last": "FAILED (failures=2, skipped=8)"
+  },
+  {
+   "id": "M53",
+   "breaks": "the depth at which a JWK is recognised is the one of the Python in use",
+   "killed": true,
+   "rc": 1,
+   "seconds": 9.8,
+   "last": "FAILED (errors=1, skipped=8)"
+  },
+  {
+   "id": "M54",
+   "breaks": "a FIFO blocks the reader, a device has no end",
+   "killed": true,
+   "rc": 1,
+   "seconds": 9.8,
+   "last": "FAILED (failures=1, errors=1, skipped=8)"
+  },
+  {
+   "id": "M55",
+   "breaks": "standard input has no limit",
+   "killed": true,
+   "rc": 1,
+   "seconds": 10.0,
+   "last": "FAILED (failures=1, skipped=8)"
   }
  ],
  "control_unmutated": {
   "rc": 0,
-  "seconds": 13.0,
+  "seconds": 11.0,
   "last": "OK (skipped=8)"
  },
- "killed": 49,
- "total": 49
+ "killed": 55,
+ "total": 55
 }
