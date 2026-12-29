@@ -65,34 +65,35 @@ memory: a crash is never reported as "not valid").
 
 ## Bench (measured 2026-12-29, `bench/bench.py` → `bench/results.json`)
 
-One x86_64 machine, Python 3.11.2, cryptography 51.0.1, with other work running on it (load 3.8 on 8 cores; the medians of
-a second run were up to 1.65 times these): compare the rows, they are not the speed of an idle machine. Medians of 300
-runs (single algorithms), 100 (combined) or, with SLH-DSA, 3 signing and 5 verification runs (10 with liboqs 0.17.0),
-message 1 KiB; p25–p75 in `results.json`. Each verifier passed a positive control first (valid accepted, tampered refused).
+One x86_64 machine, Python 3.13.15, cryptography 51.0.1, with other work running on it (load 2.9 on 8 cores; the medians
+of a second run were 0.61 to 1.28 times these): compare the rows, they are not the speed of an idle machine. Medians of
+300 runs (single algorithms), 100 (combined) or, with SLH-DSA, 3 signing and 5 verification runs (10 with liboqs 0.17.0),
+message 1 KiB; p25–p75 in `results.json`. Each verifier passed a positive control
+first (valid accepted, tampered refused).
 
 | scheme | public key B | signature B | sign ms | verify ms |
 |---|---:|---:|---:|---:|
-| ECDSA P-256 | 65 | 71 | 0.048 | 0.126 |
-| ECDSA P-384 | 97 | 103 | 0.677 | 1.61 |
-| Ed25519 | 32 | 64 | 0.049 | 0.136 |
-| ML-DSA-44 | 1 312 | 2 420 | 0.245 | 0.080 |
-| ML-DSA-65 | 1 952 | 3 309 | 0.389 | 0.127 |
-| ML-DSA-87 | 2 592 | 4 627 | 0.482 | 0.210 |
-| SLH-DSA-SHA2-128s (pure Python) | 32 | 7 856 | 3 714 | 4.16 |
-| SLH-DSA-SHA2-128f (pure Python) | 32 | 17 088 | 172 | 10.53 |
-| Composite RFC 10073 MLDSA65-ECDSA-P384 (cryptovalid) | 2 049 | 3 413 | 6.18 ¹ | 1.79 |
-| Composite RFC 10073 MLDSA65-Ed25519 | 1 984 | 3 373 | 0.426 | 0.448 |
-| cryptovalid SPEC §15 two-field hybrid Ed25519+ML-DSA-65 | 1 984 | 3 373 | 0.417 | 0.248 |
-| **LBS base** | 1 344 | 2 496 | 1.03 ¹ | 0.686 |
-| **LBS medio** | 1 984 | 3 385 | 1.27 ¹ | 0.807 |
-| **LBS lungo** (SLH-DSA pure Python) | 2 016 | 11 244 | 3 938 ¹ | 4.94 |
-| SLH-DSA-SHA2-128s (liboqs C) | 32 | 7 856 | 676 | 0.587 |
-| **LBS lungo** (SLH-DSA liboqs) | 2 016 | 11 244 | 629 ¹ | 1.74 |
+| ECDSA P-256 | 65 | 71 | 0.051 | 0.140 |
+| ECDSA P-384 | 97 | 103 | 0.737 | 1.79 |
+| Ed25519 | 32 | 64 | 0.049 | 0.139 |
+| ML-DSA-44 | 1 312 | 2 420 | 0.262 | 0.086 |
+| ML-DSA-65 | 1 952 | 3 309 | 0.420 | 0.142 |
+| ML-DSA-87 | 2 592 | 4 627 | 0.541 | 0.234 |
+| SLH-DSA-SHA2-128s (pure Python) | 32 | 7 856 | 2 846 | 3.79 |
+| SLH-DSA-SHA2-128f (pure Python) | 32 | 17 088 | 165 | 9.62 |
+| Composite RFC 10073 MLDSA65-ECDSA-P384 (cryptovalid) | 2 049 | 3 413 | 8.53 ¹ | 2.57 |
+| Composite RFC 10073 MLDSA65-Ed25519 | 1 984 | 3 373 | 0.542 | 0.579 |
+| cryptovalid SPEC §15 two-field hybrid Ed25519+ML-DSA-65 | 1 984 | 3 373 | 0.501 | 0.331 |
+| **LBS base** | 1 344 | 2 496 | 1.61 ¹ | 0.938 |
+| **LBS medio** | 1 984 | 3 385 | 1.79 ¹ | 0.980 |
+| **LBS lungo** (SLH-DSA pure Python) | 2 016 | 11 244 | 2 972 ¹ | 4.36 |
+| SLH-DSA-SHA2-128s (liboqs C) | 32 | 7 856 | 777 | 0.792 |
+| **LBS lungo** (SLH-DSA liboqs) | 2 016 | 11 244 | 750 ¹ | 1.65 |
 
 ¹ includes the verification the signer runs before returning the seal.
 
-1 MiB message (median ms, sign / verify): Composite MLDSA65-Ed25519 2.47 / 2.60; LBS medio 22.59 / 10.30;
-LBS base 19.49 / 10.17. LBS signs the data in full with each algorithm (no shared prehash): on large data it is slower.
+1 MiB message (median ms, sign / verify): Composite MLDSA65-Ed25519 2.66 / 2.74; LBS medio 23.97 / 12.25;
+LBS base 22.40 / 11.92. LBS signs the data in full with each algorithm (no shared prehash): on large data it is slower.
 
 Attacks run against each verifier (the attacker holds the private key of the broken family and forges on new data):
 
@@ -128,27 +129,34 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   read 2026-12-11. **Loses** on standardisation: RFC 10073 is an IETF Proposed Standard, LBS is a format of this
   repository.
 - **LBS lungo:** the only scheme measured here that refuses forgery when curves and lattices both fall; it costs 11 244
-  B and 629 ms to sign with liboqs (3 938 ms with the pure-Python library). No JOSE/COSE identifier exists for SLH-DSA yet, so
+  B and 750 ms to sign with liboqs (2 972 ms with the pure-Python library). No JOSE/COSE identifier exists for SLH-DSA yet, so
   `lungo` is native format only.
 - **vs the §15 two-field hybrid:** same bytes and speed class; LBS refuses stripping and component reuse by
   construction; §15 does it when the verifier pins the PQ key or a manifest claims it, as its rule 4 states.
 
 ## What is verified, and how
 
-- 134 Python tests with both SLH-DSA backends and pq-scitt, none skipped (132 without liboqs, 8 of them skipped; 128
-  with `cryptography` alone, 19 of them skipped; counted 2026-12-29), unit + generative (every truncation, every value of every header byte, random bit
-  flips, layer removal/duplication/swap/transplant, key substitution, profile downgrade, key-file mutations at every level,
-  JWS/COSE structure mutations, CBOR round trips). Mutation run: **55 of 55 mutants killed** (`tools/mutants.py`,
-  result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51 more mutants by hand: the 9 that survived
-  for lack of a test now have one (`tests/test_review_20261211.py`), 3 are equivalent; the review of 2026-12-12 ran
-  30 more on the liboqs lines and on its own fixes: the 9 that survived now have a test
-  (`tests/test_review_20261212.py`), none is left alive.
-- Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) and `vectors/oss-0.2.0.json` (keys of
-  small and mixed order, `R` outside the subgroup, stamped seals) are verified by an **independent verifier in JavaScript**
-  (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 41 of 41 expectations met, including the SLH-DSA layer
-  produced by a different SLH-DSA implementation.
+- 144 Python tests with both SLH-DSA backends and pq-scitt, none skipped (142 without liboqs, 8 of them skipped; 138
+  with `cryptography` alone, 22 of them skipped; counted 2026-12-29), unit + generative (every truncation, every value
+  of every header byte, random bit flips, layer removal/duplication/swap/transplant, key substitution, profile
+  downgrade, key-file mutations at every level, JWS/COSE structure mutations, CBOR round trips). Mutation run: **105 of
+  105 mutants killed**, 31 of them in `interop/js/lbs.mjs` (`tools/mutants.py`, result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51
+  more mutants by hand: the 9 that survived for lack of a test now have one (`tests/test_review_20261211.py`), 3 are
+  equivalent; the review of 2026-12-12 ran 30 more on the liboqs lines and on its own fixes: the 9 that survived now
+  have a test (`tests/test_review_20261212.py`), none is left alive.
+- Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) and `vectors/oss-0.2.0.json`
+  (keys of small and mixed order, `R` outside the subgroup, stamped seals, malformed containers, refused contents) are
+  verified by an **independent verifier in JavaScript** (`interop/js/lbs.mjs`, run by `verify.mjs`; @noble/curves +
+  @noble/post-quantum): 52 of 52 expectations met, including the SLH-DSA layer produced by a different SLH-DSA
+  implementation.
+- The two verifiers are compared on generated inputs (`tools/differential.py`: key files, seals, stamped seals, JWS,
+  COSE_Sign and contents, broken in up to 3 places at any level and signed again): the same code on 60 204 cases on
+  2026-12-29 (seeds 11, 12 and 13, 12 183 of them valid, every reason reached). The JavaScript of the commit before
+  (5f5d7f5) gave another code on 3 563 of 8 064, and `OK` or `TIME_NOT_CHECKED` on 909 that Python refuses. The CI
+  runs it at every push, with one fixed seed and one new. Generated cases are a sample: they do not prove that no
+  input is left on which the two differ.
 - Run on macOS ARM64 (2026-12-29): Python 3.10 to 3.14, with `cryptography` alone and with slh-dsa and pq-scitt; on
-  Linux x86_64 (2026-12-29): Python 3.11 with liboqs 0.17.0 (built with SLH-DSA-SHA2-128s only), slh-dsa and pq-scitt.
+  Linux x86_64 (2026-12-29): Python 3.10 and 3.13 with liboqs 0.17.0 (built with SLH-DSA-SHA2-128s only), slh-dsa and pq-scitt.
 - Version 0.1.0, run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
   Python 3.11 with liboqs 0.17.0 (the version the CI builds) and slh-dsa, and Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is set to run on every push to
   any branch, on pull requests and every Thursday: Linux x64/ARM and Windows x64 with Python 3.10–3.14, macOS ARM/Intel
@@ -176,8 +184,11 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   short SLH-DSA signature, fixed in 0.17.0, its PR #2587).
 - The "hash broken" rows are simulations (a 16-bit truncation of the prehash) of the composite and of the §15 model
   only, not an attack on SHA-2; nothing in LBS was weakened (note ² above).
-- Times come from one machine and one run of the bench. An LBS verification includes the check of `R` in Python (SPEC §7);
-  the check of a public key runs once per key and process, and is not in these medians.
+- Times come from one machine and one run of the bench. Since 0.2.0 an LBS verification includes the check of `R` in
+  Python (SPEC §7) and the closed JSON reader on the pinned keys, read again at each call (SPEC §6). With each of the two
+  switched off in turn, on the same machine and under the same load (`bench/ablation.py`, `medio`, 1 KiB, two runs on
+  2026-12-29), each was about a fifth of the time: 0.15 and 0.18 ms of 0.78 ms, then 0.18 and 0.18 ms of 0.99 ms. The
+  check of a public key runs once per key and process, and is not in these medians.
 - A seal signs data only. It refuses to sign certificates, certificate requests, public keys, JWKs, OpenSSH keys and
   certificates and its own key files in the forms SPEC §1.1 lists; other forms are not recognised (SPEC §1.1 rule 4),
   and ordinary text that quotes a PEM header line in its first 64 KiB is refused.
@@ -185,5 +196,8 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 - The time of a stamped seal rests on the TSA, whose signature is classical (RSA, for the DigiCert one tried). Its
   certificates are not checked for revocation, and a stamp is not renewed. The JWS and COSE forms carry no stamp, and the
   JavaScript verifier does not read the token: for a stamped seal whose seal is valid it answers `TIME_NOT_CHECKED`.
+- The token is checked by pq-scitt 0.5.0 (version pinned), which reads the first certificate named by the token's
+  signing-certificate attribute and not the ones after it. Those are checked here (SPEC §10 step 3), with private
+  functions of that version: another version of pq-scitt that does not have them gives `BACKEND_UNAVAILABLE`.
 
 Licence: Apache-2.0 (see LICENSE, NOTICE).
