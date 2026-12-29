@@ -57,17 +57,18 @@ class TestVectors(unittest.TestCase):
 
     def test_v020(self):
         """interop/js reads the same file and must give the same codes."""
-        self.assertEqual((len(V2["negative"]), sum(n["code"] == "OK" for n in V2["negative"])), (15, 1))
+        self.assertEqual((len(V2["negative"]), sum(n["code"] == "OK" for n in V2["negative"])), (26, 3))
         for n in V2["negative"]:
             pk, data, seal = V2["extra_public_keys"][n["keys"]], bytes.fromhex(n["data_hex"]), bytes.fromhex(n["seal_hex"])
-            self.assertEqual(verify_stamped(data, seal, json.dumps(pk)).code, n["code"], n["what"])
+            check = {"native": verify_stamped, "jws": verify_jws, "cose": verify_cose}[n["form"]]
+            self.assertEqual(check(data, seal, json.dumps(pk)).code, n["code"], n["what"])
 
     def test_the_order_of_the_key_is_what_refuses(self):
         """The same signatures under the library alone: a mixed-order key is loaded, and one of its two seals verifies."""
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric import ed25519
         got = {}
-        for n in V2["negative"]:
+        for n in [n for n in V2["negative"] if n["keys"] not in ("containers", "spelling")]:
             pub = C.PublicKeys("base", {a: C.unb64u(v, a) for a, v in V2["extra_public_keys"][n["keys"]]["keys"].items()})
             if n["seal_hex"].startswith("4f5353"):
                 m, sig = C.signed_bytes(pub, 0, DATA2), bytes.fromhex(n["seal_hex"])[9:73]

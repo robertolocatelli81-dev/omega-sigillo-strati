@@ -179,3 +179,16 @@ jobs:
           node-version: "22"
       - working-directory: interop/js
         run: npm ci --ignore-scripts && node verify.mjs ../../vectors/oss-0.1.0.json ../../vectors/oss-0.2.0.json
+      - name: no vectors read is a usage error (exit 2), never "0/0 expectations met"
+        working-directory: interop/js
+        shell: bash
+        run: rc=0; node verify.mjs || rc=$?; [ "$rc" = 2 ]
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: the two verifiers give the same code on generated inputs (another seed at every run)
+        shell: bash
+        run: |
+          python -m pip install ".[lungo]"
+          python tools/differential.py 8000 1
+          python tools/differential.py 8000 "$GITHUB_RUN_ID"

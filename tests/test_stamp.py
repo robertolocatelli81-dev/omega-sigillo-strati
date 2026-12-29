@@ -80,6 +80,24 @@ class TestWithoutLibrary(unittest.TestCase):
             with contextlib.redirect_stderr(err):
                 self.assertEqual(cli.main(argv), 2)
             self.assertRegex(err.getvalue(), "given twice: --public|required: --public")
+        with tempfile.TemporaryDirectory() as d:          # a prefix of an option is refused by every command, and writes nothing
+            k, o = os.path.join(d, "k"), os.path.join(d, "o")
+            for argv in (["keygen", "--prof", "base", "--out", k, "--public", o], ["sign", "--key", k, "--in", k, "--out", o],
+                         ["sign", "--keys", k, "--in", k, "--out", o, "--form", "jws"],
+                         ["time-request", "--pub", k, "--in", k, "--seal", k, "--out", o],
+                         ["time-attach", "--public", k, "--in", k, "--seal", k, "--out", o, "--reply", k, "--tsa", k]):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(cli.main(argv), 2, argv)
+                self.assertRegex(err.getvalue(), "unrecognized arguments|required: --", argv)
+                self.assertEqual(os.listdir(d), [], argv)
+        self.assertEqual(cli.MAX_INPUT, 4 << 30)          # README: "up to 4 GiB"
+
+    def test_now_is_an_integer_or_the_input_is_malformed(self):
+        some = b"OST\x01\0\0\0\x01a" + self.seal
+        for now in (1.5e9, float(NOW), "x", True, -1, 253402300800, 10 ** 30, float("nan"), [NOW]):
+            r = stamp.verify_stamped(DATA, some, self.pub, b"anchors", now)
+            self.assertEqual((r.ok, r.code), (False, "MALFORMED_INPUT"), now)
 
 
 @unittest.skipUnless(U.HAVE_TIME, "needs pq-scitt")
@@ -145,12 +163,61 @@ class TestStamp(unittest.TestCase):
         self.assertEqual(self.outcome(self.blob(self.token(NOW + 301))), "TIME_INVALID")
         self.assertEqual(self.outcome(self.blob(), now=NOW + 10 ** 7), "OK")
         self.assertEqual(self.outcome(self.blob(), anchors=T.pem(T.certificato("test root", ca=True)[1])), "TIME_INVALID")
-        for bad in (b"", b"x", b"-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n", "text", 7):
+        for bad in (b"", b"x", b"-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n", "text", 7, [b"x"], {}, 1.5):
             r = S.verify_stamped(DATA, self.blob(), self.pub, bad, NOW)
             self.assertEqual((r.ok, r.code), (False, "BAD_ANCHORS"), bad)
         old = T.certificato("old TSA", self.ca, fino=NOW - 1)
         self.assertEqual(self.outcome(self.blob(self.token(tsa=old))), "TIME_INVALID")
         self.assertEqual(self.outcome(self.blob(self.token(NOW - 10, tsa=old))), "OK")
+
+    def test_every_certificate_named_is_of_the_path(self):
+        """RFC 5035: the names after the signer's limit the path. pq-scitt 0.5.0 reads the first alone; `openssl ts -verify`
+        refuses the tokens refused here."""
+        sub = T.certificato("test sub", self.ca, ca=True)
+        tsa = T.certificato("test TSA 2", sub)
+        stranger = T.certificato("stranger", ca=True)
+
+        def names(*certs, v=2, serial=None):
+            h = hashlib.sha256 if v == 2 else hashlib.sha1
+            ids = [T.seq(T.tlv(4, h(T.der(c)).digest()), *([] if serial is None else [T.seq(T.seq(T.tlv(0xA4, c.issuer.public_bytes())),
+                                                                                       T.intero(c.serial_number + serial))])) for _, c in certs]
+            return T.seq(T.oid("1.2.840.113549.1.9.16.2." + ("47" if v == 2 else "12")), T.set_of(T.seq(T.seq(*ids))))
+
+        def code(*attributes, given=(sub,)):
+            return self.outcome(self.blob(self.token(tsa=tsa, ess=None, extra=attributes, certi=[c for _, c in given])))
+        for v in (1, 2):
+            for good in ((tsa,), (tsa, sub), (tsa, sub, self.ca), (tsa, self.ca)):
+                self.assertEqual(code(names(*good, v=v)), "OK")
+                self.assertEqual(code(names(*good, v=v, serial=0)), "OK")
+            for bad in ((tsa, stranger), (tsa, sub, stranger), (tsa, stranger, sub), (tsa, sub, self.ca, stranger), (sub, tsa), (stranger,), ()):
+                self.assertEqual(code(names(*bad, v=v)), "TIME_INVALID", (v, len(bad)))
+                self.assertEqual(code(names(*bad, v=v), given=(sub, stranger)), "TIME_INVALID", (v, len(bad)))
+            self.assertEqual(code(names(tsa, sub, v=v, serial=1)), "TIME_INVALID")
+        self.assertEqual(code(names(tsa, v=1), names(tsa, sub, v=2)), "OK")          # both attributes are read
+        for bad in ((tsa, stranger), (stranger,), (sub,), ()):
+            self.assertEqual(code(names(*bad, v=1), names(tsa, v=2)), "TIME_INVALID")
+            self.assertEqual(code(names(tsa, v=1), names(*bad, v=2)), "TIME_INVALID")
+        v1 = lambda *values: T.seq(T.oid("1.2.840.113549.1.9.16.2.12"), T.tlv(0x31, b"".join(values)))   # noqa: E731
+        for odd in (v1(), v1(b"\x05\0"), v1(T.seq()), v1(T.seq(b"\x05\0")), v1(T.seq(T.seq(b"\x05\0"))),
+                    v1(*[T.seq(T.seq(T.seq(T.tlv(4, hashlib.sha1(T.der(tsa[1])).digest()))))] * 2)):
+            self.assertEqual(code(odd, names(tsa)), "TIME_INVALID", odd.hex())
+
+    def test_another_version_of_the_library(self):
+        """Every private name of pq-scitt this module uses is asked for first: without one, no traceback and no verdict."""
+        import re
+        from pq_scitt.scitt import timestamp
+        with open(stamp.__file__, encoding="utf-8") as f:
+            used = set(re.findall(r"\bts\.(_\w+|OID_\w+)", f.read()))
+        self.assertEqual(used, set(stamp._PRIVATE))
+        blob = self.blob()
+        for name in stamp._PRIVATE:
+            value = getattr(timestamp, name)
+            delattr(timestamp, name)
+            try:
+                self.assertEqual(self.outcome(blob), "BACKEND_UNAVAILABLE", name)
+            finally:
+                setattr(timestamp, name, value)
+        self.assertEqual(self.outcome(blob), "OK")
 
     def test_pairs(self):
         """A layer that cannot be evaluated and a token proved wrong: the proof comes first; with a good token, no OK."""
@@ -183,6 +250,12 @@ class TestStamp(unittest.TestCase):
             self.assertNotEqual(self.outcome(good[:cut]), "OK", cut)
         for extra in (b"\0", self.seal):
             self.assertEqual(self.outcome(good + extra), "TRAILING_BYTES")
+
+    def test_the_clock_is_the_default(self):
+        with mock.patch.object(stamp._clock, "time", return_value=NOW + 0.9):
+            self.assertEqual(S.verify_stamped(DATA, self.blob(), self.pub, self.anchors).code, "OK")
+            self.assertEqual(S.verify_stamped(DATA, self.blob(self.token(NOW + 300)), self.pub, self.anchors).code, "OK")
+            self.assertEqual(S.verify_stamped(DATA, self.blob(self.token(NOW + 301)), self.pub, self.anchors).code, "TIME_INVALID")
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as d:
@@ -221,6 +294,8 @@ class TestStamp(unittest.TestCase):
                 self.assertEqual(d_["time"] is not None, seal == "@stamped" and rc == 0)
             self.assertIn("existed by 20", run("verify", *base, "--seal", "@stamped", "--tsa-ca", "@ca")[1])
             self.assertEqual(run("verify", *base, "--seal", "@seal", "--tsa-ca", "@none")[0], 2)
+            for seal in ("@seal", "@stamped"):          # an empty value is a file that does not exist, not "no anchors"
+                self.assertEqual(run("verify", *base, "--seal", seal, "--tsa-ca=")[0], 2, seal)
 
 
 if __name__ == "__main__":

@@ -236,6 +236,8 @@ def _verify_cose(data, cose, pub) -> Result:
         return Result(False, "PAYLOAD_MISMATCH", "the COSE payload is not the given data", pub.profile, notes=notes)
     if set(body) & set(body_unprot):
         raise _cerr("label in both protected and unprotected body header (RFC 9052 §3)")
+    if 2 in body_unprot:
+        raise _cerr("crit outside the protected header (RFC 9052 §3.1)")
     if body_unprot:
         notes.append(f"body unprotected labels {sorted(map(str, body_unprot))} ignored")
     crit = body.get(2)
@@ -264,6 +266,8 @@ def _verify_cose(data, cose, pub) -> Result:
         sp = _header_map(s[0], f"signature {j}")
         if set(sp) & set(s[1]):
             raise _cerr(f"signature {j}: label in both protected and unprotected header")
+        if 2 in s[1]:
+            raise _cerr(f"signature {j}: crit outside the protected header (RFC 9052 §3.1)")
         if 2 in sp:
             return Result(False, "UNKNOWN_CRITICAL", f"signature {j}: critical labels {sp[2]!r} not understood",
                           pub.profile, notes=notes)

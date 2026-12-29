@@ -413,26 +413,46 @@ _SSH = re.compile(rb"(?:^|\s)([a-z0-9][a-z0-9@.-]{2,63}) ([A-Za-z0-9+/]+={0,2})(
 
 
 def _ssh_key_line(line: bytes) -> bool:
-    return any(_ssh_blob_type(m.group(2)) == m.group(1) for m in _SSH.finditer(line))
+    return any(_names_itself(m.group(1), m.group(2).rstrip(b"=")) for m in _SSH.finditer(line))
 
 
-def _der_prefix(data: bytes) -> bytes:
-    """The first DER element: OpenSSL reads a certificate followed by other bytes as that certificate."""
-    if len(data) < 2 or data[1] < 0x80:
-        return data[:2 + data[1]] if len(data) >= 2 else data
-    k = data[1] & 0x7F
-    if not 1 <= k <= 4 or len(data) < 2 + k:
-        return data
-    return data[:2 + k + int.from_bytes(data[2:2 + k], "big")]
+def _names_itself(kind: bytes, b64: bytes) -> bool:   # "A" fills the last group: no character of a type is a zero byte
+    return base64.b64decode(b64 + b"A" * (-len(b64) % 4)).startswith(struct.pack(">I", len(kind)) + kind)
 
 
-def _ssh_blob_type(b64: bytes) -> bytes:
-    try:
-        blob = base64.b64decode(b64, validate=True)   # classe-ok: C184 it recognises keys to refuse them: every spelling
-    except (binascii.Error, ValueError):
-        return b""
-    n = int.from_bytes(blob[:4], "big")
-    return blob[4:4 + n] if len(blob) >= 4 + n else b""
+def _der(b: bytes, i: int, end: int) -> Optional[Tuple[int, int, int]]:
+    """(tag, start, end of the value) of the DER element at b[i], None when it is not whole before `end`."""
+    if i + 2 > end:
+        return None
+    n, v = b[i + 1], i + 2
+    if n >= 0x80:
+        k = n & 0x7F
+        if not 1 <= k <= 4 or v + k > end:
+            return None
+        n, v = int.from_bytes(b[v:v + k], "big"), v + k
+    return (b[i], v, v + n) if v + n <= end else None
+
+
+def _der_refusal(b: bytes) -> Optional[str]:
+    """SPEC §1.1 rule 5: the shape of the first element, so that no library and no version of it decides."""
+    top = _der(b, 0, len(b))
+    if top is None or top[0] != 0x30:
+        return None
+    m, i = [], top[1]
+    while i < top[2] and len(m) < 4:
+        e = _der(b, i, top[2])
+        if e is None:
+            return None
+        m.append(e)
+        i = e[2]
+    tags = [e[0] for e in m]
+    if tags == [2, 2]:
+        return "DER RSAPublicKey" if m[0][2] - m[0][1] >= 128 else None
+    if tags in ([0x30, 3], [0x30, 0x30, 3]):
+        oid = _der(b, *m[-2][1:])
+        if oid and oid[0] == 6:
+            return "DER SubjectPublicKeyInfo" if len(m) == 2 else "DER X.509 certificate, CRL or certificate request"
+    return None
 
 
 def content_refusal(data: bytes) -> Optional[str]:
@@ -446,21 +466,14 @@ def content_refusal(data: bytes) -> Optional[str]:
         lines = [x for x in bytes(data).splitlines() if x.strip() and not x.lstrip().startswith(b"#")]
         if lines and all(_ssh_key_line(x) for x in lines):
             return "OpenSSH public key or certificate lines (SPEC §1.1)"
-    if data[:1] == b"\x30" and len(data) <= 1 << 20:
-        from cryptography import x509
-        from cryptography.hazmat.primitives import serialization
-        for what, f in (("X.509 certificate", x509.load_der_x509_certificate), ("certificate request", x509.load_der_x509_csr),
-                        ("X.509 CRL", x509.load_der_x509_crl), ("SubjectPublicKeyInfo", serialization.load_der_public_key)):
-            try:
-                f(_der_prefix(bytes(data)))
-                return f"DER {what} (SPEC §1.1)"
-            except Exception:
-                pass
+    why = _der_refusal(bytes(data))
+    if why:
+        return f"{why} (SPEC §1.1)"
     t = bytes(data)[3:] if bytes(data[:3]) == b"\xef\xbb\xbf" else bytes(data)   # a UTF-8 BOM does not hide a JWK
     s = t.lstrip()[:1]
     if s == b"{" and len(data) <= 1 << 20:
         try:
-            d = jsonio.json_loads_bounded(t.decode("utf-8"))
+            d = jsonio.json_loads_bounded(t.decode("utf-8"), parse_int=float)   # int() refuses long ones
         except ValueError:   # JsonTooDeep is one
             return None
         if isinstance(d, dict):

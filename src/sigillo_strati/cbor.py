@@ -107,7 +107,7 @@ def _item(b: bytes, pos: int, depth: int):
         out = {}
         for _ in range(n):
             k, pos = _item(b, pos, depth - 1)
-            if not isinstance(k, (int, str)):
+            if isinstance(k, bool) or not isinstance(k, (int, str)):   # True would be the label 1
                 raise CBORError("BAD_CBOR", f"map key of type {type(k).__name__}")
             if k in out:
                 raise CBORError("DUPLICATE_KEY", f"map key {k!r} twice")

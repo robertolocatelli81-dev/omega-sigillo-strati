@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Roberto Locatelli
 """Write vectors/oss-0.2.0.json: what SPEC v0.2.0 added to the native form, in the shape of oss-0.1.0.json, for both
-verifiers. Keys of small or mixed order, signatures whose R is outside the subgroup, stamped seals whose token is not read.
+verifiers. Keys of small or mixed order, signatures whose R is outside the subgroup, stamped seals whose token is not read,
+and what the two verifiers answered differently before: containers, contents and key files that anyone can write.
 The test keys are derived from published strings. ML-DSA signing is hedged: run once, commit, then the tests read the file.
 
 Usage: python tools/make_refusals.py vectors/oss-0.2.0.json
@@ -13,7 +14,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
-from sigillo_strati import core as C  # noqa: E402
+from sigillo_strati import cbor, containers as K, core as C  # noqa: E402
 from sigillo_strati._nucleo import ed25519_order as E  # noqa: E402
 from sigillo_strati.stamp import MAGIC_STAMPED, verify_stamped  # noqa: E402
 
@@ -61,15 +62,49 @@ def main(path):
         ("stamped seal, the seal inside is altered", "good", stamped(b"token", ok[:-1] + bytes([ok[-1] ^ 1])), "LAYER_INVALID"),
         ("stamped seal, token cut short", "good", stamped(b"token", b""), "TRUNCATED"),
         ("stamped seal, 7 bytes", "good", stamped(b"")[:7], "TRUNCATED"),
+        ("stamped seal, 5 bytes of a token of 9", "good", stamped(b"token", b"", 9), "TRUNCATED"),
         ("stamped seal, token of 0 bytes", "good", stamped(b""), "TIME_INVALID"),
         ("stamped seal, token over 1 MiB", "good", stamped(b"token", n=(1 << 20) + 1), "TIME_INVALID"),
         ("stamped seal, version 2", "good", b"OST\x02" + stamped(b"token")[4:], "BAD_MAGIC")]
+    cases = [(what, n, "native", DATA, blob, code) for what, n, blob, code in cases]
+    keys = C._keys_from_private("base", {"ed25519": hashlib.sha512(b"OSS-v0.2.0 TEST SEED ed25519").digest()[:32], "ml-dsa-44": SEED})
+    texts = {n: json.loads(p.to_json()) for n, p in pub.items()}
+    texts["containers"], texts["spelling"] = json.loads(keys.public.to_json()), json.loads(keys.public.to_json())
+    last = texts["spelling"]["keys"]["ed25519"]   # the bits after the last byte are not zero: the same 32 bytes, another text
+    texts["spelling"]["keys"]["ed25519"] = last[:-1] + chr(ord(last[-1]) + 1)
+    jws = K.sign_jws(DATA, keys)
+    both = json.loads(jws)
+    both["signatures"][0]["header"] = {"alg": "Ed25519"}
+    body, _, _, sigs = cbor.loads(K.sign_cose(DATA, keys)).value
+
+    def cose(s, unprotected=None):
+        return cbor.dumps(cbor.Tag(98, [body, unprotected or {}, DATA, s]))
+
+    def resigned(protected):
+        s = keys.key_object("ed25519").sign(K._sig_structure(body, protected, DATA))
+        return cose([[protected, {}, s], sigs[1]])
+
+    def forced(data):   # a seal that sign() refuses to make
+        s = [C._sign1(a, keys.key_object(a), C.signed_bytes(keys.public, i, data)) for i, a in enumerate(("ed25519", "ml-dsa-44"))]
+        return b"OSS\x01\x01\x02" + b"".join(bytes([i]) + struct.pack(">H", len(x)) + x for i, x in zip((1, 2), s))
+    own, der = keys.public.to_json().encode(), bytes.fromhex("302a300506032b6570032100") + keys.public.keys["ed25519"]
+    cases += [("positive control: a good JWS", "containers", "jws", DATA, jws.encode(), "OK"),
+              ("JWS, payload given twice", "containers", "jws", DATA, jws[:-1].encode() + b',"payload":"' + C.b64u(DATA).encode() + b'"}', "MALFORMED_JWS"),
+              ("JWS, alg in the unprotected header too", "containers", "jws", DATA, json.dumps(both).encode(), "MALFORMED_JWS"),
+              ("positive control: a good COSE_Sign", "containers", "cose", DATA, cose(sigs), "OK"),
+              ("COSE_Sign, an unprotected header that is not a map", "containers", "cose", DATA, cose([[sigs[0][0], 1, sigs[0][2]], sigs[1]]), "MALFORMED_COSE"),
+              ("COSE_Sign, crit in the unprotected header of a signature", "containers", "cose", DATA, cose([[sigs[0][0], {2: ["oss"]}, sigs[0][2]], sigs[1]]), "MALFORMED_COSE"),
+              ("COSE_Sign, alg under the label true", "containers", "cose", DATA, resigned(b"\xa1\xf5\x32"), "MALFORMED_COSE"),
+              ("a seal over a key file of this format", "containers", "native", own, forced(own), "CONTENT_REFUSED"),
+              ("a seal over a SubjectPublicKeyInfo and other bytes", "containers", "native", der + b"tail", forced(der + b"tail"), "CONTENT_REFUSED"),
+              ("a key whose base64url is not canonical", "spelling", "native", DATA, forced(DATA), "BAD_KEYS")]
     out = {"spec": "omega-sigillo-strati SPEC.md v0.2.0", "warning": "TEST KEYS ONLY: derivable by anyone", "data_hex": DATA.hex(),
-           "profiles": {}, "extra_public_keys": {n: json.loads(p.to_json()) for n, p in pub.items()}, "negative": []}
-    for what, n, blob, code in cases:
-        got = verify_stamped(DATA, blob, pub[n].to_json()).code
+           "profiles": {}, "extra_public_keys": texts, "negative": []}
+    check = {"native": verify_stamped, "jws": K.verify_jws, "cose": K.verify_cose}
+    for what, n, form, data, blob, code in cases:
+        got = check[form](data, blob, json.dumps(texts[n])).code
         assert got == code, (what, got)
-        out["negative"].append({"what": what, "keys": n, "data_hex": DATA.hex(), "seal_hex": blob.hex(), "code": code})
+        out["negative"].append({"what": what, "keys": n, "form": form, "data_hex": data.hex(), "seal_hex": blob.hex(), "code": code})
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, indent=1, sort_keys=True)
         f.write("\n")

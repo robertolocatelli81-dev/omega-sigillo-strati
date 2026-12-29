@@ -2,7 +2,8 @@
 
 Status: draft of this repository, 2026-12-29. v0.2.0 adds the stamped seal of §10; seals, key files and containers are
 those of v0.1.0, and the version they carry stays `0.1.0`. v0.2.0 refuses more: an Ed25519 key of mixed order (§6), an
-Ed25519 `R` that is not canonical or of small order (§7), JSON nested deeper than 512 levels (§6). Not an IETF or NIST document. The native format is OURS and therefore
+Ed25519 `R` of small order (§7; an `R` that is not canonical was refused before too, by the libraries, and is now a rule), JSON nested deeper than 512 levels (§6), more forms of keys and certificates as content (§1.1), a CBOR map
+key that is not an integer or a text, a COSE `crit` outside the protected header (§8.2). Not an IETF or NIST document. The native format is OURS and therefore
 **closed by construction**: anything this text does not allow is refused with a named reason.
 
 The key words MUST, MUST NOT, SHOULD are used as in RFC 2119 / RFC 8174.
@@ -19,9 +20,9 @@ key and in its own field, all bound to the full set of public keys, algorithm id
    certificate signing request, or any field of a certificate. A seal is not a certificate and carries no certificate.
 2. There is no certification authority: the verifier obtains the trusted public keys by other means (pinned file).
 3. An implementation MUST refuse to sign, and MUST refuse to report as valid, content that it recognises as one of:
-   an X.509 certificate or CRL or certificate request (DER, also followed by other bytes, as OpenSSL reads it; or PEM
+   an X.509 certificate or CRL or certificate request (DER, also followed by other bytes; or PEM
    armour `CERTIFICATE`, `X509 CERTIFICATE`, `X509 CRL`, `CERTIFICATE REQUEST`, `NEW CERTIFICATE REQUEST`,
-   `TRUSTED CERTIFICATE`); a SubjectPublicKeyInfo (DER, same rule, or PEM `PUBLIC KEY`); any other PEM armour whose label
+   `TRUSTED CERTIFICATE`); a SubjectPublicKeyInfo or an RSAPublicKey (RFC 8017 A.1.1) (DER, same rule, or PEM `PUBLIC KEY`); any other PEM armour whose label
    ends in `PUBLIC KEY`; a JWK or JWK Set (JSON object, also after a UTF-8 BOM, with member `kty`, or with member `keys`
    whose array holds such objects); OpenSSH public keys or certificates (content whose every line, comments and blank
    lines aside, carries a key type followed by a blob of that type, options allowed as in `authorized_keys`); a key file
@@ -32,6 +33,20 @@ key and in its own field, all bound to the full set of public keys, algorithm id
    such an object after the first 64 KiB, nested deeper than 512 levels, inside an archive, a document, a JSON array or nested member, in another
    encoding (bare base64, UTF-16, PKCS#7) or in formats not listed (OpenPGP keys, RFC 4716 `SSH2 PUBLIC KEY` files);
    rule 1 still applies to the user.
+5. How the forms of rule 3 are recognised, so that every verifier gives the same answer:
+   - PEM: in the first 65 536 bytes, `-----BEGIN ` label `-----`, the label of `A-Z`, `0-9` and spaces.
+   - DER: the shape of the first element, whatever follows it, and not its content. Lengths are definite, of at most 4 bytes
+     after the first. Refused is a SEQUENCE whose members are exactly: SEQUENCE, SEQUENCE that starts with an OBJECT
+     IDENTIFIER, BIT STRING (the signed form of RFC 5280 §4.1, §5.1 and of RFC 2986 §4: any algorithm, any content);
+     or SEQUENCE that starts with an OBJECT IDENTIFIER, BIT STRING (SubjectPublicKeyInfo); or two INTEGERs, the first of
+     128 bytes or more (RSAPublicKey; an ECDSA or DSA signature is shorter).
+   - OpenSSH, content of at most 1 048 576 bytes: lines end with LF, CR or CR LF; a line that is blank or starts with `#`
+     after white space (space, TAB, LF, CR, VT, FF) is left aside; every other line holds, between white space or the ends
+     of the line, a type (3 to 64 characters of `a-z 0-9 @ . -`, the first a letter or a digit), one space and base64 (at
+     most two `=` at the end; its padding is not checked) that decodes to the length of that type in 4 bytes and the type.
+   - JSON, content of at most 1 048 576 bytes: UTF-8, one byte order mark left aside, a JSON object nested at most 512
+     levels. Read open, not as §6: of a member given twice the last counts, and `NaN`, `Infinity`, `-Infinity`, any
+     number and any escape are taken.
 
 ## 2. Algorithm registry (closed)
 
@@ -121,7 +136,8 @@ equation of RFC 8032 §5.1.7 and not valid for one on the cofactorless equation.
 
 ## 7. Verification
 
-Input: data (bytes), seal, pinned public keys. Steps in this order; the first failure decides the reason:
+Input: data (bytes), seal, pinned public keys (the JSON text of §6). Steps in this order; the first failure decides the
+reason, and two verifiers give the same reason for the same input:
 1. parse the public keys (§6) → `BAD_KEYS`;
 2. parse the seal (§5) → reasons of §5;
 3. seal profile equal to the keys' profile → else `PROFILE_MISMATCH`;
@@ -165,6 +181,22 @@ header and equal to the B computed from the pinned keys; a `crit` member naming 
 refused (RFC 7515 §4.1.11); other unprotected or protected parameters not in `crit`: ignored as RFC 7515 requires, and
 **reported** in the result notes; duplicate member names: refused (RFC 7515 §5.2 allows rejection).
 
+Reasons, in this order:
+1. the keys: `BAD_KEYS`; a profile with no standard container: `NO_IANA_ID`;
+2. `MALFORMED_JWS`: not JSON as §6 reads it, not an object with `payload` and `signatures`, or `payload` not a string of
+   canonical base64url without padding. Then a payload that is not the data: `PAYLOAD_MISMATCH`. Then `signatures` not an
+   array: `MALFORMED_JWS`;
+3. each signature in the order given:
+   a. `MALFORMED_JWS`: not an object with strings `protected` and `signature`; `header` there and not an object; one of the
+      two strings not canonical base64url; the protected header not a JSON object as §6 reads it; a parameter in both
+      headers (RFC 7515 §7.2.1);
+   b. `crit` absent, not an array of strings, empty or with a name twice: `BINDING_MISSING`; a name other than `oss` in it:
+      `UNKNOWN_CRITICAL`;
+   c. `oss` not an object of exactly `bind`, `profile` and `v`, or `v` not `0.1.0`: `BINDING_MISSING`; `bind` not canonical
+      base64url: `BINDING_MISMATCH`; `profile` not the one of the keys: `PROFILE_MISMATCH`; `bind` not B: `BINDING_MISMATCH`;
+   d. `alg` not one of the layers: `UNKNOWN_ALG`; a second signature for a layer: `BAD_LAYER_COUNT`;
+4. a layer without its signature: `BAD_LAYER_COUNT`; the content rule: `CONTENT_REFUSED`; then steps 5 and 6 of §7.
+
 ### 8.2 COSE_Sign (RFC 9052 §4.1), tag 98
 
     COSE_Sign = 98([ bstr(body_protected), {}, bstr(data), [ [ bstr({1: alg}), {}, bstr(sig_i) ], ... ] ])
@@ -173,6 +205,28 @@ refused (RFC 7515 §4.1.11); other unprotected or protected parameters not in `c
 Each signature is over `Sig_structure = ["Signature", body_protected, sign_protected, h'', data]` (RFC 9052 §4.4).
 CBOR is deterministically encoded (RFC 8949 §4.2.1). Decoder: definite lengths only (indefinite: `UNSUPPORTED_CBOR`),
 duplicate map keys refused, unknown header labels not in `crit` ignored and reported, unknown label in `crit` refused.
+The untagged form (RFC 9052 §2) is read too, and reported.
+
+CBOR read here: integers, byte strings, text strings in UTF-8, arrays, maps, tags, false, true and null, at most 16 levels
+below the outermost item. A map key is an integer or a text string (the labels of RFC 9052 §1.5), and not a boolean.
+Another simple value, a float, an indefinite length or a reserved additional information: `UNSUPPORTED_CBOR`. Any other
+fault of the encoding, in the message or in a protected header: `MALFORMED_COSE`. The item is read from its first byte
+on and the first fault decides.
+
+Reasons, in this order:
+1. the keys: `BAD_KEYS`; a profile with no standard container: `NO_IANA_ID`; the encoding, as above;
+2. `MALFORMED_COSE`: a tag other than 98; not an array of 4; the body protected header not a byte string that is empty or
+   holds a map; the unprotected one not a map; the signatures not an array; the payload not a byte string (a detached one
+   is not read). Then a payload that is not the data: `PAYLOAD_MISMATCH`. Then `MALFORMED_COSE`: a label in both headers,
+   or `crit` (2) in the unprotected one (RFC 9052 §3.1);
+3. `crit` absent, not an array or without `oss`: `BINDING_MISSING`; with anything else, or `oss` twice:
+   `UNKNOWN_CRITICAL`; `oss` not a map of exactly `bind`, `profile` and `v`, or `v` not `0.1.0`: `BINDING_MISSING`;
+   `profile` not the one of the keys: `PROFILE_MISMATCH`; `bind` not B: `BINDING_MISMATCH`;
+4. each signature in the order given: `MALFORMED_COSE` when it is not [protected, map, byte string], when its protected
+   header is not as in 2, or when a label is in both headers or `crit` in the unprotected one; `crit` in the protected
+   one: `UNKNOWN_CRITICAL`; `alg` (1) in the unprotected one: `BINDING_MISSING`; `alg` not one of the layers:
+   `UNKNOWN_ALG`; a second signature for a layer: `BAD_LAYER_COUNT`;
+5. as step 4 of §8.1.
 
 ## 9. Security claims and limits
 
@@ -208,9 +262,13 @@ Verification, with the trust anchors of the TSA (PEM) given by the verifier:
    a token of 0 or of more than 1 048 576 bytes: `TIME_INVALID`;
 2. the seal is verified as §7 says; a seal that is not valid gives its own reason;
 3. the token: DER, one signer whose certificate is only for time-stamping, a chain to one of the anchors valid at the
-   time of the token, keys still admitted on the day of the check, imprint of T, a time not more than 300 seconds after the clock of the check: else `TIME_INVALID`. Anchors that are not
+   time of the token, keys still admitted on the day of the check, imprint of T, a time not more than 300 seconds after the
+   clock of the check: else `TIME_INVALID`. The signing-certificate attributes (RFC 2634 §5.4 as updated by RFC 5035), both when
+   both are there, name the signer's certificate first, and every other certificate they name is one of the chain, as
+   `openssl ts -verify` asks: else `TIME_INVALID`. Anchors that are not
    readable PEM certificates: `BAD_ANCHORS`. The token and its path follow rule 6 of `docs/TIMESTAMP.md` of pq-scitt
-   0.5.0, which does this check;
+   0.5.0, which does this check, except the one of the certificates named after the first, which it does not read and is
+   done here. A clock given by the caller that is not an integer of seconds from 1970 to 9999: `MALFORMED_INPUT`;
 4. a stamped seal verified without anchors: `TIME_NOT_CHECKED`, and a seal without a stamp verified with anchors:
    `TIME_MISSING`. Neither is "valid". Without pq-scitt installed: `BACKEND_UNAVAILABLE`. An implementation that does not
    read tokens, as `interop/js`, does steps 1 and 2 and answers `TIME_NOT_CHECKED`, never `OK`.

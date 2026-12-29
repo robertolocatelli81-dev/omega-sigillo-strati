@@ -20,6 +20,20 @@ vectors have not changed.
 - `interop/js` refuses the same keys and the same `R`; for a small-order key it now answers `BAD_KEYS`, before
   `LAYER_INVALID`. It verifies the seal
   inside a stamped seal and answers `TIME_NOT_CHECKED`: it does not read tokens.
+- Security: `interop/js` applies every rule of the SPEC with the same reasons as the Python verifier, and is a module
+  (`lbs.mjs`) with `verify.mjs` as its runner. Before, it answered `OK` where Python refuses: a JWS with a member twice or
+  with `alg` in the unprotected header too, which anyone can write from a valid JWS; a COSE_Signature whose unprotected
+  header is not a map; key files whose base64url is not canonical; content that §1.1 refuses.
+  `tools/differential.py` compares the two on generated inputs, in the CI.
+- Security: a CBOR map key `true` was read by the Python verifier as the label 1 (`alg`); only integers and text are labels
+  now. A COSE `crit` in an unprotected header is `MALFORMED_COSE` (RFC 9052 §3.1).
+- Security: every certificate named by the signing-certificate attributes of a time-stamp token must be of the path of its
+  signer, as `openssl ts -verify` asks; pq-scitt 0.5.0 reads the first name only.
+- Changed: certificates, CRLs, requests and public keys in DER are recognised by their shape (SPEC §1.1 rule 5), no more by
+  what the installed `cryptography` can load: more is refused, whatever the algorithm, and an RSAPublicKey is named.
+  SPEC §8 lists the reasons of the two containers in their order.
+- `verify_stamped` with a clock that is not an integer of seconds is `MALFORMED_INPUT`, no more `TIME_INVALID`. An empty
+  argument on the command line (`--tsa-ca=`) is refused (exit 2).
 - JSON is read with the same limits on every Python (512 levels, SPEC §6); before, the depth was the one at which the
   Python in use gave up.
 - The command line reads regular files only, up to 4 GiB, and standard input up to the same length: a FIFO without a

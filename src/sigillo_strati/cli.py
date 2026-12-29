@@ -196,6 +196,9 @@ def main(argv=None) -> int:
     if twice:   # argparse keeps the last one in silence: --public A --public B
         print(f"sigillo: option given twice: {' '.join(twice)}", file=sys.stderr)
         return EXIT_MALFORMED
+    if "" in argv or any(t.startswith("--") and t.partition("=")[1:] == ("=", "") for t in argv):
+        print("sigillo: an option or argument is empty", file=sys.stderr)
+        return EXIT_MALFORMED
     ap = argparse.ArgumentParser(prog="sigillo", allow_abbrev=False, description="Layered bound seal over data (SPEC v0.2.0). "
                                  "Exit: 0 valid, 1 not valid, 2 malformed input, 74 check not executable.")
     ap.add_argument("--version", action="version", version=f"sigillo {__version__}")
