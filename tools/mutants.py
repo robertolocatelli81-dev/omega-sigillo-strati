@@ -13,7 +13,7 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CORE, CONT, CBOR, CLI = (f"src/sigillo_strati/{f}.py" for f in ("core", "containers", "cbor", "cli"))
+CORE, CONT, CBOR, CLI, STAMP = (f"src/sigillo_strati/{f}.py" for f in ("core", "containers", "cbor", "cli", "stamp"))
 STRIP = '    if sorted(seen) != sorted(algs):'
 # (id, file, old, new, occurrence (0-based), what it breaks)
 MUTANTS = [
@@ -50,9 +50,29 @@ MUTANTS = [
     ("M26", CBOR, 'if k in out:', 'if False:', 0, "CBOR: duplicate map keys accepted"),
     ("M27", CLI, 'return EXIT_MALFORMED if code in MALFORMED else EXIT_INVALID', 'return EXIT_INVALID', 0, "CLI: exit 2 lost"),
     ("M28", CLI, '0o600)', '0o644)', 0, "CLI: private key file world-readable"),
-    ("M29", CLI, 'if code == "BACKEND_UNAVAILABLE":', 'if False:', 0, "CLI: exit 74 lost"),
+    ("M29", CLI, 'if code in ("BACKEND_UNAVAILABLE", "TIME_NOT_CHECKED"):', 'if False:', 0, "CLI: exit 74 lost"),
     ("M30", CONT, '        if "header" in s and set(s["header"]) & set(h):', '        if False:', 0,
      "JWS: parameter in both headers accepted"),
+    # the stamped seal of SPEC §10 (needs pq-scitt: extra "time")
+    ("M31", STAMP, 'binding(pub) + ', '', 0, "stamp not bound to the public keys"),
+    ("M32", STAMP, 'hashlib.sha512(data).digest() + ', '', 0, "stamp without the data"),
+    ("M33", STAMP, ' + hashlib.sha512(seal).digest()', '', 0, "stamp without the seal"),
+    ("M34", STAMP, 'if anchors is not None and r.ok:', 'if False:', 0, "missing stamp not said"),
+    ("M35", STAMP, '    if anchors is None:\n        if r.ok:', '    if anchors is None:\n        if False:', 0, "stamp ignored without anchors"),
+    ("M36", STAMP, 'if m.istante > now + MAX_AHEAD:', 'if False:', 0, "token from the future accepted"),
+    ("M37", STAMP, 'if m.istante > now + MAX_AHEAD:', 'if m.istante >= now + MAX_AHEAD:', 0, "bound of the clocks"),
+    ("M38", STAMP, 'if not r.ok and r.code != "BACKEND_UNAVAILABLE":', 'if False:', 0, "invalid seal hidden by a good stamp"),
+    ("M39", STAMP, 'if not r.ok and r.code != "BACKEND_UNAVAILABLE":', 'if not r.ok:', 0, "wrong token not said when a layer is not evaluated"),
+    ("M40", STAMP, 'if len(blob) < 8:', 'if False:', 0, "short header not refused"),
+    ("M41", STAMP, 'if not 1 <= n <= MAX_TOKEN:', 'if not 1 <= n < MAX_TOKEN:', 0, "bound of the token"),
+    ("M42", STAMP, 'if not 1 <= n <= MAX_TOKEN:', 'if n > MAX_TOKEN:', 0, "empty token read"),
+    ("M43", STAMP, '    if not r.ok:\n        raise SealError(r.code, r.reason)\n    return out', '    return out', 0, "attach without its check"),
+    ("M44", STAMP, '    if not r.ok:\n        raise SealError(r.code, r.reason)\n    return _rfc3161()', '    return _rfc3161()', 0, "request for an invalid seal"),
+    ("M45", STAMP, 'seconds=m.entro', 'seconds=int(m.istante)', 0, "accuracy of the token left out"),
+    ("M46", CLI, 'if r.ok and anchors is not None:', 'if False:', 0, "CLI: anchors ignored for JWS and COSE"),
+    ("M47", CLI, '    if twice:', '    if False:', 0, "CLI: option given twice accepted"),
+    ("M48", CLI, 'code in ("BACKEND_UNAVAILABLE", "TIME_NOT_CHECKED")', 'code in ("BACKEND_UNAVAILABLE",)', 0, "CLI: exit of a stamp not checked"),
+    ("M49", STAMP, '    if token is None:', '    if token is None and anchors is None:', 0, "seal without a stamp handed to the token check"),
 ]
 
 

@@ -10,6 +10,9 @@ This product uses, without copying their code into this repository:
 - slh-dsa 0.2.5 (https://github.com/colinxu2020/slhdsa), LGPL-3.0-or-later: SLH-DSA (FIPS 205), pure Python.
   OPTIONAL dependency (extra "lungo"), installed separately by the user, imported unmodified; not distributed here.
   Licence read on 2026-12-11 (package METADATA).
+- pq-scitt 0.5.0 (https://github.com/robertolocatelli81-dev/pq-scitt), Apache-2.0, same author: reads and verifies the
+  RFC 3161 tokens. OPTIONAL dependency (extra "time"), not distributed here; tests/tsa_locale.py is a copy of its test
+  authority. The release and PyPI workflows and requirements/build.txt come from the same repository.
 - liboqs (https://github.com/open-quantum-safe/liboqs), MIT, Copyright (c) 2016-2024 The Open Quantum Safe project
   authors; its SLH-DSA code is slhdsa-c (PQ Code Package), Apache-2.0 OR ISC OR MIT. OPTIONAL: a shared library the
   user installs, opened through ctypes; not distributed here. Licences read on 2026-12-12 (LICENSE.txt and SPDX lines
@@ -30,7 +33,7 @@ This product uses, without copying their code into this repository:
   Copyright (c) Paul Miller: used only by the independent verifier in interop/js (installed by npm from the
   pinned package-lock.json, not committed). Licence read on 2026-12-11 (package LICENSE files).
 
-Standards implemented or cited (texts not copied): FIPS 204 and FIPS 205 (NIST, 13 Aug 2024), RFC 8032, RFC 7515,
+Standards implemented or cited (texts not copied): FIPS 204 and FIPS 205 (NIST, 13 Aug 2024), RFC 8032, RFC 7515, RFC 3161, RFC 9921,
 RFC 9052, RFC 8949, RFC 9864, RFC 9964 (IANA identifiers), RFC 10073 (compared against, not implemented here).
 The comparison benchmark (bench/bench.py) imports, read-only and unmodified, cryptovalid_composite.py of the author's
 cryptovalid-opencore (AGPL-3.0); it is not part of this package and is not distributed here.

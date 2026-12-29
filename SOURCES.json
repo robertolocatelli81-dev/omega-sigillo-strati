@@ -37,18 +37,25 @@
       "why": "pure-Python SLH-DSA, extra lungo (pyproject.toml pins ==0.2.5)"
     },
     {
+      "id": "pq-scitt",
+      "kind": "pypi",
+      "ref": "pq-scitt",
+      "pinned": "0.5.0",
+      "why": "the RFC 3161 token check of the stamped seal, extra time (pyproject.toml pins ==0.5.0, SPEC section 10)"
+    },
+    {
       "id": "cose-slh-dsa",
       "kind": "ietf-draft",
       "ref": "draft-ietf-cose-sphincs-plus",
-      "pinned": "12 Active",
+      "pinned": "13 Active",
       "why": "COSE algorithm numbers for SLH-DSA, not assigned yet (SPEC section 8 table)"
     },
     {
       "id": "omega-nucleo-fonti",
       "kind": "github-commit",
       "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
-      "pinned": "7f2abea28a98e2c5972e202340a13456ccaf144d",
-      "why": "this check itself (.github/workflows/sources-drift.yml checks out fonti.py at this commit)"
+      "pinned": "3a7df4c2342df09924bbeb16306a82e8c337def3",
+      "why": "this check itself: the last commit that changed fonti.py (.github/workflows/sources-drift.yml checks the file out at the tag v0.10.0, 4794457, where it is the same)"
     }
   ]
 }

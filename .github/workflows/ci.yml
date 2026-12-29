@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]   # from the declared floor (>=3.10) to the newest
-        extra: [core, lungo]   # without and with the optional SLH-DSA part
+        extra: [core, lungo]   # without and with the optional parts (lungo: SLH-DSA, and the time-stamp check)
         include:   # macOS on ARM64 and (macOS 15) on Intel, Windows on ARM64: oldest and newest Python that have a build there
           - {os: macos-latest, python-version: "3.10", extra: core}
           - {os: macos-latest, python-version: "3.14", extra: lungo}
@@ -33,15 +33,16 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: install (core = cryptography only)
         shell: bash
-        run: python -m pip install "${{ matrix.extra == 'lungo' && '.[lungo]' || '.' }}"
+        run: python -m pip install "${{ matrix.extra == 'lungo' && '.[lungo,time]' || '.' }}"
       - name: the optional part is present exactly when asked
         shell: bash
         run: |
-          if [ "${{ matrix.extra }}" = lungo ]; then python -c "import slhdsa"; else ! python -c "import slhdsa"; fi
+          if [ "${{ matrix.extra }}" = lungo ]; then python -c "import slhdsa, pq_scitt"; else ! python -c "import slhdsa" && ! python -c "import pq_scitt"; fi
       - name: tests (a missing optional backend is a failure in the lungo job, never a skip)
         shell: bash
         env:
           OSS_REQUIRE_SLH: ${{ matrix.extra == 'lungo' && '1' || '0' }}
+          OSS_REQUIRE_TIME: ${{ matrix.extra == 'lungo' && '1' || '0' }}
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
           export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
@@ -95,14 +96,15 @@ jobs:
           esac
           ls -la "$(dirname "$(cygpath -u "$L" 2>/dev/null || echo "$L")")"
           echo "OSS_LIBOQS=$L" >> "$GITHUB_ENV"
-      - name: install with the pure backend too (so the two are crossed)
+      - name: install with the pure backend too (so the two are crossed), and the time-stamp check
         shell: bash
-        run: python -m pip install ".[lungo]"
+        run: python -m pip install ".[lungo,time]"
       - name: tests (liboqs and slh-dsa both required here; a skip is a failure)
         shell: bash
         env:
           OSS_REQUIRE_LIBOQS: "1"
           OSS_REQUIRE_SLH: "1"
+          OSS_REQUIRE_TIME: "1"
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
           export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"

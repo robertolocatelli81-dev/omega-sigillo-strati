@@ -17,3 +17,9 @@ except ImportError:
 # In CI the job "with optional parts" sets OSS_REQUIRE_SLH=1: a missing optional backend is then a failure, not a skip.
 REQUIRE_SLH = os.environ.get("OSS_REQUIRE_SLH") == "1"
 
+try:
+    import pq_scitt  # noqa: F401
+    HAVE_TIME = True
+except ImportError:
+    HAVE_TIME = False
+REQUIRE_TIME = os.environ.get("OSS_REQUIRE_TIME") == "1"

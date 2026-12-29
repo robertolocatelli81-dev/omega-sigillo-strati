@@ -582,13 +582,15 @@ class Result:
     profile: Optional[str] = None
     layers: List[Tuple[str, Optional[bool]]] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
+    time: Optional[str] = None   # SPEC §10: the seal existed by then, only when a time-stamp was verified
+    tsa: Optional[str] = None
 
     def __bool__(self):
         return self.ok
 
     def to_dict(self):
         return {"ok": self.ok, "code": self.code, "reason": self.reason, "profile": self.profile,
-                "layers": [list(x) for x in self.layers], "notes": list(self.notes)}
+                "layers": [list(x) for x in self.layers], "notes": list(self.notes), "time": self.time, "tsa": self.tsa}
 
 
 def verify(data, seal, public_keys) -> Result:

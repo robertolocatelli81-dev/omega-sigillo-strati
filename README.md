@@ -6,7 +6,7 @@ an attacker can strip one, swap a key, or relabel the bundle as a weaker one.
 
 This repository is a **layered bound seal (LBS)** over data: 2 or 3 independent signatures of different families
 (Ed25519, ML-DSA, SLH-DSA), each in its own field, all over bytes bound to **every** public key, every algorithm id and
-the profile. Valid only if **every** layer verifies. Specification: [SPEC.md](SPEC.md) v0.1.0 (closed by construction).
+the profile. Valid only if **every** layer verifies. Specification: [SPEC.md](SPEC.md) v0.2.0 (closed by construction).
 
 ## Demo (30 seconds)
 
@@ -23,16 +23,35 @@ sigillo verify --public pub.json --in invoice.txt --seal invoice.oss      # NOT 
 Same seal in standard containers: `sigillo sign --format jws` (RFC 7515 JSON General Serialization, two signatures)
 or `--format cose` (RFC 9052 COSE_Sign, tag 98). `verify` detects the format.
 
+## When was it sealed: a time-stamp (since 0.2.0)
+
+A seal says who signed, not when. With the reply of an RFC 3161 time-stamping authority (TSA) the seal, the data and the
+keys are shown to have existed by that time (SPEC §10), and that stays true if an algorithm of the seal falls later:
+
+```bash
+pip install ".[time]"              # pq-scitt 0.5.0 reads and checks the token, offline
+sigillo time-request --public pub.json --in invoice.txt --seal invoice.oss --out invoice.tsq
+curl -H 'Content-Type: application/timestamp-query' --data-binary @invoice.tsq "$TSA_URL" -o invoice.tsr
+sigillo time-attach --public pub.json --in invoice.txt --seal invoice.oss --reply invoice.tsr --tsa-ca tsa-root.pem --out invoice.ost
+sigillo verify --public pub.json --in invoice.txt --seal invoice.ost --tsa-ca tsa-root.pem
+```
+
+The TSA receives a hash, not the data. `--tsa-ca` is the root certificate of the TSA you trust. A stamped seal verified
+without it is `TIME_NOT_CHECKED` (exit 74), a seal without a stamp verified with it is `TIME_MISSING` (exit 1): neither is
+valid. On 2026-12-29 a seal stamped by DigiCert's public TSA (`medio`, 9 447 bytes with the token) verified here, and
+`openssl ts -verify` accepted the same token over the bytes SPEC §10 describes.
+
 In Python:
 
 ```python
-from sigillo_strati import generate, sign, verify
+from sigillo_strati import generate, sign, verify, verify_stamped
 keys = generate("base")
 seal = sign(data, keys)
 r = verify(data, seal, keys.public)      # r.ok, r.profile, r.layers, r.code, r.reason
+r = verify_stamped(data, stamped, keys.public, open("tsa-root.pem", "rb").read())   # and r.time, r.tsa
 ```
 
-Exit codes: 0 valid, 1 not valid, 2 malformed input, 74 check not executable (optional SLH-DSA library missing, a
+Exit codes: 0 valid, 1 not valid, 2 malformed input, 74 check not executable (optional library missing, a time-stamp not checked, a
 `cryptography` without ML-DSA, a file that exists but cannot be read or written, or any other failure such as out of
 memory: a crash is never reported as "not valid").
 
@@ -115,10 +134,10 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 
 ## What is verified, and how
 
-- 118 Python tests with both SLH-DSA backends, none skipped (116 without liboqs, 8 of them skipped; 112 without any
-  SLH-DSA backend, 12 of them skipped; counted 2026-12-20), unit + generative (every truncation, every value of every header byte, random bit
+- 130 Python tests with both SLH-DSA backends and pq-scitt, none skipped (128 without liboqs, 8 of them skipped; 124
+  with `cryptography` alone, 19 of them skipped; counted 2026-12-29), unit + generative (every truncation, every value of every header byte, random bit
   flips, layer removal/duplication/swap/transplant, key substitution, profile downgrade, key-file mutations at every level,
-  JWS/COSE structure mutations, CBOR round trips). Mutation run: **30 of 30 mutants killed** (`tools/mutants.py`,
+  JWS/COSE structure mutations, CBOR round trips). Mutation run: **49 of 49 mutants killed** (`tools/mutants.py`,
   result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51 more mutants by hand: the 9 that survived
   for lack of a test now have one (`tests/test_review_20261211.py`), 3 are equivalent; the review of 2026-12-12 ran
   30 more on the liboqs lines and on its own fixes: the 9 that survived now have a test
@@ -126,7 +145,9 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 - Published vectors `vectors/oss-0.1.0.json` (test keys derived from a published rule) are verified by an
   **independent verifier in JavaScript** (`interop/js/verify.mjs`, @noble/curves + @noble/post-quantum): 26 of 26
   expectations met, including the SLH-DSA layer produced by a different SLH-DSA implementation.
-- Run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
+- Run on macOS ARM64 (2026-12-29): Python 3.10 to 3.14, with `cryptography` alone and with slh-dsa and pq-scitt; on
+  Linux x86_64 (2026-12-29): Python 3.11 with liboqs 0.17.0 (built with SLH-DSA-SHA2-128s only), slh-dsa and pq-scitt.
+- Version 0.1.0, run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
   Python 3.11 with liboqs 0.17.0 (the version the CI builds) and slh-dsa, and Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is set to run on every push to
   any branch, on pull requests and every Thursday: Linux x64/ARM and Windows x64 with Python 3.10–3.14, macOS ARM/Intel
   with 3.10 and 3.14 (the author runs the versions between on a Mac before a release), Windows ARM with 3.11 and 3.14,
@@ -157,6 +178,9 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 - A seal signs data only. It refuses to sign certificates, certificate requests, public keys, JWKs, OpenSSH keys and
   certificates and its own key files in the forms SPEC §1.1 lists; other forms are not recognised (SPEC §1.1 rule 4),
   and ordinary text that quotes a PEM header line in its first 64 KiB is refused.
-- No key management, revocation or timestamp: the verifier must pin the right public keys.
+- No key management or revocation: the verifier must pin the right public keys.
+- The time of a stamped seal rests on the TSA, whose signature is classical (RSA, for the DigiCert one tried). Its
+  certificates are not checked for revocation, and a stamp is not renewed. The JWS and COSE forms carry no stamp, and the
+  JavaScript verifier reads the seal, not the stamped form.
 
 Licence: Apache-2.0 (see LICENSE, NOTICE).

@@ -1,6 +1,7 @@
-# omega-sigillo-strati — Layered Bound Seal (LBS), specification v0.1.0
+# omega-sigillo-strati — Layered Bound Seal (LBS), specification v0.2.0
 
-Status: draft of this repository, 2026-12-11. Not an IETF or NIST document. The native format is OURS and therefore
+Status: draft of this repository, 2026-12-29. v0.2.0 adds the stamped seal of §10; seals, key files and containers are
+those of v0.1.0, and the version they carry stays `0.1.0`. Not an IETF or NIST document. The native format is OURS and therefore
 **closed by construction**: anything this text does not allow is refused with a named reason.
 
 The key words MUST, MUST NOT, SHOULD are used as in RFC 2119 / RFC 8174.
@@ -33,7 +34,7 @@ key and in its own field, all bound to the full set of public keys, algorithm id
 
 ## 2. Algorithm registry (closed)
 
-| id (u8) | name | standard in force (checked 2026-12-11) | public key | signature |
+| id (u8) | name | standard in force (checked 2026-12-29) | public key | signature |
 |---:|---|---|---:|---:|
 | 1 | `ed25519` | RFC 8032 §5.1 (pure Ed25519); FIPS 186-5 | 32 | 64 |
 | 2 | `ml-dsa-44` | FIPS 204 (13 Aug 2024), pure ML-DSA, hedged | 1312 | 2420 |
@@ -41,7 +42,7 @@ key and in its own field, all bound to the full set of public keys, algorithm id
 | 5 | `slh-dsa-sha2-128s` | FIPS 205 (13 Aug 2024), pure SLH-DSA, hedged | 32 | 7856 |
 
 Any other id is `UNKNOWN_ALG`. Id 4 is reserved and refused. FN-DSA (Falcon) is NOT in the registry: FIPS 206 is not a
-final standard on 2026-12-11 (the NIST CSRC FIPS list shows FIPS 205, 204, 203 as the newest final FIPS; the page
+final standard on 2026-12-29 (the NIST CSRC FIPS list shows FIPS 205, 204, 203 as the newest final FIPS; the page
 `/pubs/fips/206/final` returns 404) and the installed `cryptography` 51.0.1 has no FN-DSA.
 
 ## 3. Profiles (closed)
@@ -130,17 +131,18 @@ Result: `ok`, `profile`, `layers` (list of `[name, true|false|null]`), `code` (`
 Native format stays the reference. The same seal can be carried in two standard envelopes so that existing tools can
 transport and parse it. In the containers the rules of the container apply to unknown content (below).
 
-Identifiers (IANA registries read 2026-12-11; JOSE registry updated 2026-11-16):
+Identifiers (IANA registries read 2026-12-29):
 
 | layer | JOSE `alg` | COSE `alg` |
 |---|---|---|
 | ed25519 | `Ed25519` (RFC 9864 §2.2) | -19 (RFC 9864 §2.2) |
 | ml-dsa-44 | `ML-DSA-44` (RFC 9964) | -48 (RFC 9964) |
 | ml-dsa-65 | `ML-DSA-65` (RFC 9964) | -49 (RFC 9964) |
-| slh-dsa-sha2-128s | **not assigned** | **not assigned** (draft-ietf-cose-sphincs-plus-12, 2026-12-13; IESG state since 2026-12-17 "Approved-announcement to be sent::Revised I-D Needed", not an RFC; it suggests -61, still TBD) |
+| slh-dsa-sha2-128s | **not assigned** | **not assigned** (draft-ietf-cose-sphincs-plus-13, 2026-12-20, read 2026-12-29; IESG state since 2026-12-20 "Approved-announcement to be sent::AD Followup", not an RFC; it requests -61, still TBD) |
 
 So the profile `lungo` has no standard container: refused with `NO_IANA_ID`. RFC 9964: the ML-DSA context MUST be empty
-in JOSE/COSE; domain separation there comes from the protected header, which carries B.
+in JOSE/COSE; domain separation there comes from the protected header, which carries B. The draft for SLH-DSA has the
+same rule (§5 of -13: "ctx MUST be the empty string" for the algorithms it registers).
 
 ### 8.1 JWS JSON General Serialization (RFC 7515 §7.2.1)
 
@@ -167,7 +169,8 @@ duplicate map keys refused, unknown header labels not in `crit` ignored and repo
 
 - Against an attacker who breaks one family (has its private key), a seal of any profile stays unforgeable as long as
   any other layer's algorithm holds; `lungo` holds if both curves and lattices fall, as long as SHA-2 holds.
-- Not claimed: protection if the verifier's pinned keys are wrong; key management; timestamping; revocation.
+- Not claimed: protection if the verifier's pinned keys are wrong; key management; revocation; the time of a seal without a
+  stamp of §10.
 - SLH-DSA (only needed for `lungo`) is computed by liboqs (C) when its shared library is found, else by the optional
   pure-Python `slh-dsa` 0.2.5 (LGPL-3.0-or-later). The format does not depend on which: both pass the NIST ACVP vectors
   in `vectors/` and verify each other's seals. Every SLH-DSA signature is verified by the signer before it is returned
@@ -175,3 +178,38 @@ duplicate map keys refused, unknown header labels not in `crit` ignored and repo
   A private key read with liboqs is checked by signing and verifying once under `PK.seed || PK.root` (same `BAD_KEYS`
   rule as §6). A liboqs is used only after it verifies one NIST ACVP answer and refuses its tampered copy.
   Neither backend is claimed constant-time here.
+
+## 10. Stamped seal: proof of time (v0.2.0)
+
+A seal says who signed, not when. A stamped seal carries one RFC 3161 time-stamp token of a time-stamping authority
+(TSA): the data, the seal and the keys it is bound to existed at the time of the token. It is what is left to show that
+a seal was made before an algorithm of its layers fell. The seal inside is the native one of §5, unchanged; the JWS and
+COSE forms are not stamped by this version.
+
+    stamped = "OST" || 0x01 || u32(len(token)) || token || seal
+    T       = 0x58 0xCB || "OSS-v1/time" || B || SHA-512(data) || SHA-512(seal)
+
+`token` is the DER `TimeStampToken` (RFC 3161 §2.4.2), 1 to 1 048 576 bytes; its `messageImprint` is the hash of T
+(SHA-512 in the requests made here; SHA-256 and SHA-384 are read too). B is the one of §4 for the pinned keys. T hashes
+the data and the keys again: the stamp holds them also if every signature of the seal can be forged later. The bytes
+58 CB are the CBOR head of the 203 that follow, as RFC 9921 §3.1.1 stamps a byte string.
+
+Verification, with the trust anchors of the TSA (PEM) given by the verifier:
+1. first four bytes `OST` 0x01, else the input is read as a seal; fewer than 8 bytes or a token cut short: `TRUNCATED`;
+   a token of 0 or of more than 1 048 576 bytes: `TIME_INVALID`;
+2. the seal is verified as §7 says; a seal that is not valid gives its own reason;
+3. the token: DER, one signer whose certificate is only for time-stamping, a chain to one of the anchors valid at the
+   time of the token, keys still admitted on the day of the check, imprint of T, a time not more than 300 seconds after the clock of the check: else `TIME_INVALID`. Anchors that are not
+   readable PEM certificates: `BAD_ANCHORS`. The token and its path follow rule 6 of `docs/TIMESTAMP.md` of pq-scitt
+   0.5.0, which does this check;
+4. a stamped seal verified without anchors: `TIME_NOT_CHECKED`, and a seal without a stamp verified with anchors:
+   `TIME_MISSING`. Neither is "valid". Without pq-scitt installed: `BACKEND_UNAVAILABLE`.
+
+A violation that is proved comes before a check that is missing: the result is `TIME_INVALID`, not
+`BACKEND_UNAVAILABLE`, when the token is wrong and a layer cannot be evaluated. The result adds `time` (the time of the
+token plus its accuracy when stated, rounded up to the second, UTC: the seal existed by then) and `tsa` (the name in the
+signer's certificate), only when the token holds.
+
+Limits: the TSA is trusted for the time, and its own signature is classical (RSA or ECDSA) for the TSAs known here. No
+revocation check of its certificates. No renewal: a stamp is worth as long as its algorithms and keys are admitted, and a
+later stamp over the stamped file is not part of this format.

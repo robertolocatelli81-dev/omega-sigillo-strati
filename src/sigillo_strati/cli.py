@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Roberto Locatelli
-"""sigillo keygen | sign | verify.
+"""sigillo keygen | sign | verify | time-request | time-attach.
 
 Exit codes: 0 valid / done, 1 not valid (a security verdict), 2 malformed input or usage, 74 check not executable
 (an optional backend is missing, or a file exists but cannot be read).
@@ -15,17 +15,18 @@ import sys
 
 from . import __version__
 from .containers import sign_cose, sign_jws, verify_cose, verify_jws
-from .core import PROFILE_ID, Result, SealError, generate, load_keys, load_public_keys, sign, verify
+from .core import PROFILE_ID, Result, SealError, generate, load_keys, load_public_keys, sign
+from .stamp import MAGIC_STAMPED, attach_stamp, time_request, verify_stamped
 
 EXIT_OK, EXIT_INVALID, EXIT_MALFORMED, EXIT_NOT_EXECUTABLE = 0, 1, 2, 74
 MALFORMED = {"TRUNCATED", "BAD_MAGIC", "BAD_VERSION", "BAD_SIG_LENGTH", "TRAILING_BYTES", "BAD_KEYS",
-             "MALFORMED_INPUT", "MALFORMED_JWS", "MALFORMED_COSE", "UNSUPPORTED_CBOR", "NO_IANA_ID"}
+             "MALFORMED_INPUT", "BAD_ANCHORS", "MALFORMED_JWS", "MALFORMED_COSE", "UNSUPPORTED_CBOR", "NO_IANA_ID"}
 
 
 def exit_code(code: str) -> int:
     if code == "OK":
         return EXIT_OK
-    if code == "BACKEND_UNAVAILABLE":
+    if code in ("BACKEND_UNAVAILABLE", "TIME_NOT_CHECKED"):
         return EXIT_NOT_EXECUTABLE
     return EXIT_MALFORMED if code in MALFORMED else EXIT_INVALID
 
@@ -93,7 +94,7 @@ def _write(path: str, data: bytes, force: bool) -> None:
 
 
 def _detect(blob: bytes) -> str:
-    if blob[:4] == b"OSS\x01":
+    if blob[:4] in (b"OSS\x01", MAGIC_STAMPED):
         return "native"
     if blob.lstrip()[:1] == b"{":
         return "jws"
@@ -129,13 +130,19 @@ def cmd_sign(a) -> int:
 
 def cmd_verify(a) -> int:
     data, blob = _read(a.input), _read(a.seal)
+    anchors = None if a.tsa_ca is None else _read(a.tsa_ca)
     try:
         pub = load_public_keys(_read(a.public))
     except SealError as e:
         r = Result(False, e.code, e.reason)
     else:
         fmt = _detect(blob) if a.format == "auto" else a.format
-        r = {"native": verify, "jws": verify_jws, "cose": verify_cose}[fmt](data, blob, pub)   # JWS bytes: UTF-8 checked
+        if fmt == "native":
+            r = verify_stamped(data, blob, pub, anchors)
+        else:
+            r = {"jws": verify_jws, "cose": verify_cose}[fmt](data, blob, pub)   # JWS bytes: UTF-8 checked
+            if r.ok and anchors is not None:
+                r.ok, r.code, r.reason = False, "TIME_MISSING", f"anchors given, and the {fmt} form carries no time-stamp"
     rc = exit_code(r.code)
     if a.json:
         print(json.dumps(dict(r.to_dict(), exit=rc), sort_keys=True))
@@ -143,41 +150,80 @@ def cmd_verify(a) -> int:
         layers = ", ".join(f"{n}={'ok' if v else ('not evaluated' if v is None else 'FAIL')}" for n, v in r.layers)
         print(("VALID" if r.ok else "NOT VALID") + f" [{r.code}] profile={r.profile} {layers}".rstrip())
         print(f"  {r.reason}")
+        if r.time:
+            print(f"  existed by {r.time}, on the word of the TSA: {r.tsa}")
         for n in r.notes:
             print(f"  note: {n}")
     return rc
+
+
+def cmd_time_request(a) -> int:
+    try:
+        _write(a.out, time_request(_read(a.input), _read(a.seal), load_public_keys(_read(a.public))), a.force)
+    except SealError as e:
+        raise _Fail(exit_code(e.code), str(e)) from None
+    print(f"time-stamp request -> {a.out}: send it to a TSA (Content-Type: application/timestamp-query)")
+    return EXIT_OK
+
+
+def cmd_time_attach(a) -> int:
+    try:
+        blob = attach_stamp(_read(a.input), _read(a.seal), _read(a.reply), load_public_keys(_read(a.public)), _read(a.tsa_ca))
+    except SealError as e:
+        raise _Fail(exit_code(e.code), str(e)) from None
+    _write(a.out, blob, a.force)
+    print(f"stamped seal ({len(blob)} bytes) -> {a.out}")
+    return EXIT_OK
 
 
 def main(argv=None) -> int:
     for st in (sys.stdout, sys.stderr):   # Windows writes pipes in the ANSI code page: "§" became byte 0xA7
         if hasattr(st, "reconfigure"):
             st.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="sigillo", description="Layered bound seal over data (SPEC v0.1.0). "
+    argv = sys.argv[1:] if argv is None else list(argv)
+    names = [t.partition("=")[0] for t in argv if t.startswith("--")]
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:   # argparse keeps the last one in silence: --public A --public B
+        print(f"sigillo: option given twice: {' '.join(twice)}", file=sys.stderr)
+        return EXIT_MALFORMED
+    ap = argparse.ArgumentParser(prog="sigillo", allow_abbrev=False, description="Layered bound seal over data (SPEC v0.2.0). "
                                  "Exit: 0 valid, 1 not valid, 2 malformed input, 74 check not executable.")
     ap.add_argument("--version", action="version", version=f"sigillo {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    k = sub.add_parser("keygen", help="new key pair for a profile")
+    k = sub.add_parser("keygen", help="new key pair for a profile", allow_abbrev=False)
     k.add_argument("--profile", default="base", choices=sorted(PROFILE_ID))
     k.add_argument("--out", required=True, help="private keys file (created 0600, never overwritten)")
     k.add_argument("--public", required=True, help="public keys file")
-    s = sub.add_parser("sign", help="seal a file")
+    s = sub.add_parser("sign", help="seal a file", allow_abbrev=False)
     s.add_argument("--keys", required=True)
     s.add_argument("--in", dest="input", required=True, help="data file, or - for stdin")
     s.add_argument("--out", required=True)
     s.add_argument("--format", default="native", choices=["native", "jws", "cose"])
     s.add_argument("--force", action="store_true")
-    v = sub.add_parser("verify", help="verify a seal")
+    v = sub.add_parser("verify", help="verify a seal", allow_abbrev=False)
     v.add_argument("--public", required=True, help="pinned public keys file")
     v.add_argument("--in", dest="input", required=True)
     v.add_argument("--seal", required=True)
     v.add_argument("--format", default="auto", choices=["auto", "native", "jws", "cose"])
+    v.add_argument("--tsa-ca", help="trust anchors of the TSA, PEM: the time-stamp is then required")   # classe-ok: C19 read at once, BAD_ANCHORS
     v.add_argument("--json", action="store_true")
+    q = sub.add_parser("time-request", help="RFC 3161 request for the time-stamp of a seal", allow_abbrev=False)
+    t = sub.add_parser("time-attach", help="stamped seal, from the reply of the TSA", allow_abbrev=False)
+    for x in (q, t):
+        x.add_argument("--public", required=True, help="pinned public keys file")
+        x.add_argument("--in", dest="input", required=True)
+        x.add_argument("--seal", required=True)
+        x.add_argument("--out", required=True)
+        x.add_argument("--force", action="store_true")
+    t.add_argument("--reply", required=True, help="reply of the TSA (DER)")
+    t.add_argument("--tsa-ca", required=True, help="trust anchors of the TSA, PEM")   # classe-ok: C19 read at once
     try:
         a = ap.parse_args(argv)
     except SystemExit as e:
         return EXIT_MALFORMED if e.code else EXIT_OK
     try:
-        return {"keygen": cmd_keygen, "sign": cmd_sign, "verify": cmd_verify}[a.cmd](a)
+        return {"keygen": cmd_keygen, "sign": cmd_sign, "verify": cmd_verify, "time-request": cmd_time_request,
+                "time-attach": cmd_time_attach}[a.cmd](a)
     except _Fail as e:
         print(f"sigillo: {e.msg}", file=sys.stderr)
         return e.rc
