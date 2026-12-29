@@ -30,7 +30,9 @@ vectors have not changed.
 - Security: every certificate named by the signing-certificate attributes of a time-stamp token must be of the path of its
   signer, as `openssl ts -verify` asks; pq-scitt 0.5.0 reads the first name only.
 - Changed: certificates, CRLs, requests and public keys in DER are recognised by their shape (SPEC §1.1 rule 5), no more by
-  what the installed `cryptography` can load: more is refused, whatever the algorithm, and an RSAPublicKey is named.
+  what the installed `cryptography` can load: more is refused, whatever the algorithm, and an RSAPublicKey is named; one
+  whose modulus is under 1 024 bits, which 0.1.x refused when the installed library loaded it, is no more refused (an
+  ECDSA signature has the same shape).
   SPEC §8 lists the reasons of the two containers in their order.
 - `verify_stamped` with a clock that is not an integer of seconds is `MALFORMED_INPUT`, no more `TIME_INVALID`. An empty
   argument on the command line (`--tsa-ca=`) is refused (exit 2).
