@@ -16,11 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]   # from the declared floor (>=3.10) to the newest
         extra: [core, lungo]   # without and with the optional SLH-DSA part
-        include:   # macOS 15 and macOS on Intel, Windows on ARM64: oldest and newest Python that have a build there
-          - {os: macos-15, python-version: "3.10", extra: lungo}
+        include:   # macOS on ARM64 and (macOS 15) on Intel, Windows on ARM64: oldest and newest Python that have a build there
+          - {os: macos-latest, python-version: "3.10", extra: core}
+          - {os: macos-latest, python-version: "3.14", extra: lungo}
           - {os: macos-15-intel, python-version: "3.10", extra: lungo}
           - {os: macos-15-intel, python-version: "3.14", extra: core}
           - {os: windows-11-arm, python-version: "3.11", extra: lungo}

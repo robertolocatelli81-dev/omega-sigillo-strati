@@ -128,7 +128,8 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   expectations met, including the SLH-DSA layer produced by a different SLH-DSA implementation.
 - Run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
   Python 3.11 with liboqs 0.17.0 (the version the CI builds) and slh-dsa, and Python 3.11 without any SLH-DSA backend. The CI workflow (`.github/workflows/ci.yml`) is set to run on every push to
-  any branch, on pull requests and every Thursday: Linux x64/ARM, macOS ARM/Intel, Windows x64/ARM, Python 3.10–3.14,
+  any branch, on pull requests and every Thursday: Linux x64/ARM and Windows x64 with Python 3.10–3.14, macOS ARM/Intel
+  with 3.10 and 3.14 (the author runs the versions between on a Mac before a release), Windows ARM with 3.11 and 3.14,
   with and without the optional part, and liboqs built from source on each of those systems (job `veloce`). Its run
   49401932862 (commit 342ddf6, the one before this paragraph was written) ended on 2026-12-15 with 59 of 59 jobs
   green, at its second attempt: in the first, 3 macOS jobs were cancelled before they started. What the last run

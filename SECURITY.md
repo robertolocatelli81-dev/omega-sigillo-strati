@@ -15,6 +15,6 @@ There is no bug bounty.
 
 Supported versions: the latest commit of the default branch (no release has been tagged yet).
 
-Platforms in the CI (`.github/workflows/ci.yml`): Linux x64 and ARM64, macOS ARM and Intel, Windows x64 and ARM64,
-Python 3.10 to 3.14, with and without the optional SLH-DSA part; liboqs built from source on the same systems.
+Platforms in the CI (`.github/workflows/ci.yml`): Linux x64 and ARM64 and Windows x64 with Python 3.10 to
+3.14, macOS ARM and Intel with 3.10 and 3.14, Windows ARM64 with 3.11 and 3.14, with and without the optional SLH-DSA part; liboqs built from source on the same systems.
 What the last run showed is on the Actions tab; this file does not claim it.
