@@ -9,6 +9,7 @@ and signed again after the change, so that only the rule under test can refuse t
 Usage: python tools/differential.py [cases, default 6000] [seed, default 1] [node program, default interop/js/verify.mjs]
 Needs node and `npm ci` in interop/js. Exit 0 = the same answers, and every code of REACHED seen; 1 = a difference.
 """
+import base64
 import collections
 import copy
 import json
@@ -389,9 +390,18 @@ def torsion_cases():
             yield "native", b"d", b"OSS\1\1\2\1\0\x40" + sig + b"\2" + struct.pack(">H", len(two)) + two, pub.to_json().encode()
 
 
+def bound_cases():
+    """A key as text, at the bound of 1 MiB and one byte over: read as text or not."""
+    s, blob = Signer("base"), struct.pack(">I", 11) + b"ssh-ed25519" + struct.pack(">I", 32) + bytes(32)
+    for d in (b'{"kty":1}', b"ssh-ed25519 " + base64.b64encode(blob) + b"\n"):
+        for size in (1 << 20, (1 << 20) + 1):
+            data = d + b" " * (size - len(d))
+            yield "native", data, s.seal(data), s.key_text()
+
+
 def main(count=6000, seed=1, program=os.path.join(ROOT, "interop", "js", "verify.mjs")):
     R.seed(int(seed))
-    todo = [*torsion_cases(), *cases(int(count))]
+    todo = [*torsion_cases(), *bound_cases(), *cases(int(count))]
     f = {"native": verify_stamped, "jws": K.verify_jws, "cose": K.verify_cose}
     ours = [f[form](data, blob, keys).code for form, data, blob, keys in todo]
     lines = "".join(json.dumps({"form": a, "data": b.hex(), "seal": c.hex(), "keys": d.hex()}) + "\n" for a, b, c, d in todo)
