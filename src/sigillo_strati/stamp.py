@@ -13,14 +13,18 @@ from .core import BackendUnavailable, Result, SealError, _data, binding, load_pu
 
 MAGIC_STAMPED = b"OST\x01"
 MAX_TOKEN = 1 << 20
-_PRIVATE = ("_verifica", "_giorno", "_apri", "_attributi", "_ess", "_set", "_seq", "_singolo", "_di_tipo", "_uno", "_tlv", "OID_ESS_1", "OID_ESS_2")
+PQ_SCITT = "0.6.0"   # the version of pyproject.toml: private functions are used, and 0.5.0 read only the first certificate a token names
+_PRIVATE = ("_verifica", "_giorno")
 MAX_AHEAD = 300   # seconds the TSA's clock may be ahead of this one
 
 
 def _rfc3161():
     try:
+        from pq_scitt import __version__
+        if __version__ != PQ_SCITT:
+            raise ImportError(f"version {PQ_SCITT}, found {__version__}")
         from pq_scitt.scitt import timestamp
-        for name in _PRIVATE:   # another version may not have them
+        for name in _PRIVATE:
             getattr(timestamp, name)
     except (ImportError, AttributeError) as e:
         raise BackendUnavailable(f"the time-stamp check needs pq-scitt (pip install 'omega-sigillo-strati[time]'): {e}") from None
@@ -30,34 +34,6 @@ def _rfc3161():
 def _stamped_bytes(data: bytes, seal: bytes, pub) -> bytes:
     """T of SPEC §10 without its first two bytes, which pq-scitt adds (the CBOR head of a string of 203 bytes)."""
     return b"OSS-v1/time" + binding(pub) + hashlib.sha512(data).digest() + hashlib.sha512(seal).digest()
-
-
-def _named_off_the_path(ts, token: bytes, path) -> bool:
-    """SPEC §10 step 3: a signing-certificate attribute names a certificate that is not of the path (signer first).
-    shortcut: private functions of pq-scitt 0.5.0 (version pinned), which reads the first name only; to be removed with
-    the release of pq-scitt that reads them all."""
-    signer_info = ts._set(ts._apri(token)[3][0], 0x31, "signerInfos")[0]
-    attributes = ts._attributi(signer_info.figli()[3])
-    for oid in (ts.OID_ESS_1, ts.OID_ESS_2):
-        if oid not in attributes:
-            continue
-        value = ts._singolo(attributes, oid, "signing-certificate")
-        names = ts._di_tipo(ts._seq(value, "SigningCertificate", 1, 2)[0], 0x30, "certs").figli()
-        if not 1 <= len(names) <= len(path):
-            return True
-        for i, name in enumerate(names):
-            alone = {oid: [ts._uno(ts._tlv(0x30, ts._tlv(0x30, name.grezzo)), "SigningCertificate")]}
-            if not any(_names(ts, alone, c) for c in (path[:1] if i == 0 else path)):
-                return True
-    return False
-
-
-def _names(ts, attribute, certificate) -> bool:
-    try:
-        ts._ess(attribute, certificate)
-        return True
-    except ts.MarcaError:
-        return False
 
 
 def split_stamped(blob: bytes):
@@ -131,9 +107,7 @@ def verify_stamped(data, blob, public_keys, anchors=None, now=None) -> Result:
         return r
     try:
         stamped = _stamped_bytes(_data(data), seal, load_public_keys(public_keys))
-        m, _, path = ts._verifica(token, lambda name: ts.impronta(stamped, name), roots, ts._giorno(now))
-        if _named_off_the_path(ts, token, path):
-            raise ts.MarcaError("marca_non_valida", "the token names a certificate that is not of the path of its signer")
+        m, _, _ = ts._verifica(token, lambda name: ts.impronta(stamped, name), roots, ts._giorno(now))
         if m.istante > now + MAX_AHEAD:
             raise ts.MarcaError("marca_non_valida", "the time of the token is in the future")
     except ts.MarcaError as e:   # proved wrong: before a layer that could not be evaluated

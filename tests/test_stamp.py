@@ -171,7 +171,7 @@ class TestStamp(unittest.TestCase):
         self.assertEqual(self.outcome(self.blob(self.token(NOW - 10, tsa=old))), "OK")
 
     def test_every_certificate_named_is_of_the_path(self):
-        """RFC 5035: the names after the signer's limit the path. pq-scitt 0.5.0 reads the first alone; `openssl ts -verify`
+        """RFC 5035: the names after the signer's limit the path. pq-scitt 0.5.0 read the first alone; `openssl ts -verify`
         refuses the tokens refused here."""
         sub = T.certificato("test sub", self.ca, ca=True)
         tsa = T.certificato("test TSA 2", sub)
@@ -186,10 +186,10 @@ class TestStamp(unittest.TestCase):
         def code(*attributes, given=(sub,)):
             return self.outcome(self.blob(self.token(tsa=tsa, ess=None, extra=attributes, certi=[c for _, c in given])))
         for v in (1, 2):
-            for good in ((tsa,), (tsa, sub), (tsa, sub, self.ca), (tsa, self.ca)):
+            for good in ((tsa,), (tsa, sub), (tsa, sub, self.ca)):
                 self.assertEqual(code(names(*good, v=v)), "OK")
                 self.assertEqual(code(names(*good, v=v, serial=0)), "OK")
-            for bad in ((tsa, stranger), (tsa, sub, stranger), (tsa, stranger, sub), (tsa, sub, self.ca, stranger), (sub, tsa), (stranger,), ()):
+            for bad in ((tsa, self.ca), (tsa, stranger), (tsa, sub, stranger), (tsa, stranger, sub), (tsa, sub, self.ca, stranger), (sub, tsa), (stranger,), ()):
                 self.assertEqual(code(names(*bad, v=v)), "TIME_INVALID", (v, len(bad)))
                 self.assertEqual(code(names(*bad, v=v), given=(sub, stranger)), "TIME_INVALID", (v, len(bad)))
             self.assertEqual(code(names(tsa, sub, v=v, serial=1)), "TIME_INVALID")
@@ -217,6 +217,10 @@ class TestStamp(unittest.TestCase):
                 self.assertEqual(self.outcome(blob), "BACKEND_UNAVAILABLE", name)
             finally:
                 setattr(timestamp, name, value)
+        import pq_scitt
+        for other in ("0.5.0", "0.6.1", "", None):
+            with mock.patch.object(pq_scitt, "__version__", other):
+                self.assertEqual(self.outcome(blob), "BACKEND_UNAVAILABLE", other)
         self.assertEqual(self.outcome(blob), "OK")
 
     def test_pairs(self):

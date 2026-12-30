@@ -29,7 +29,7 @@ A seal says who signed, not when. With the reply of an RFC 3161 time-stamping au
 keys are shown to have existed by that time (SPEC §10), and that stays true if an algorithm of the seal falls later:
 
 ```bash
-pip install ".[time]"              # pq-scitt 0.5.0 reads and checks the token, offline
+pip install ".[time]"              # pq-scitt 0.6.0 reads and checks the token, offline
 sigillo time-request --public pub.json --in invoice.txt --seal invoice.oss --out invoice.tsq
 curl -H 'Content-Type: application/timestamp-query' --data-binary @invoice.tsq "$TSA_URL" -o invoice.tsr
 sigillo time-attach --public pub.json --in invoice.txt --seal invoice.oss --reply invoice.tsr --tsa-ca tsa-root.pem --out invoice.ost
@@ -196,8 +196,7 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 - The time of a stamped seal rests on the TSA, whose signature is classical (RSA, for the DigiCert one tried). Its
   certificates are not checked for revocation, and a stamp is not renewed. The JWS and COSE forms carry no stamp, and the
   JavaScript verifier does not read the token: for a stamped seal whose seal is valid it answers `TIME_NOT_CHECKED`.
-- The token is checked by pq-scitt 0.5.0 (version pinned), which reads the first certificate named by the token's
-  signing-certificate attribute and not the ones after it. Those are checked here (SPEC §10 step 3), with private
-  functions of that version: another version of pq-scitt that does not have them gives `BACKEND_UNAVAILABLE`.
+- The token is checked by private functions of pq-scitt 0.6.0: with any other version installed the answer is
+  `BACKEND_UNAVAILABLE`.
 
 Licence: Apache-2.0 (see LICENSE, NOTICE).

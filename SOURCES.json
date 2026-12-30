@@ -40,8 +40,8 @@
       "id": "pq-scitt",
       "kind": "pypi",
       "ref": "pq-scitt",
-      "pinned": "0.5.0",
-      "why": "the RFC 3161 token check of the stamped seal, extra time (pyproject.toml pins ==0.5.0, SPEC section 10)"
+      "pinned": "0.6.0",
+      "why": "the RFC 3161 token check of the stamped seal, extra time (pyproject.toml pins ==0.6.0, SPEC section 10)"
     },
     {
       "id": "cose-slh-dsa",

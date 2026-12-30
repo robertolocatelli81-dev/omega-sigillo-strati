@@ -8,7 +8,7 @@ vectors have not changed.
 
 - New: the stamped seal of SPEC §10, a native seal with one RFC 3161 time-stamp token over the data, the seal and the
   public keys. `time_request`, `attach_stamp`, `verify_stamped`; `sigillo time-request`, `time-attach` and
-  `verify --tsa-ca`. The token is checked by pq-scitt 0.5.0 (extra `time`). Results have two more members, `time` and
+  `verify --tsa-ca`. The token is checked by pq-scitt 0.6.0 (extra `time`; with another version `BACKEND_UNAVAILABLE`). Results have two more members, `time` and
   `tsa`, null without a verified stamp.
 - Changed: the command line refuses (exit 2) an option given twice, where the last one won in silence, and an option
   written by a prefix.
@@ -28,7 +28,8 @@ vectors have not changed.
 - Security: a CBOR map key `true` was read by the Python verifier as the label 1 (`alg`); only integers and text are labels
   now. A COSE `crit` in an unprotected header is `MALFORMED_COSE` (RFC 9052 §3.1).
 - Security: every certificate named by the signing-certificate attributes of a time-stamp token must be of the path of its
-  signer, as `openssl ts -verify` asks; pq-scitt 0.5.0 reads the first name only.
+  signer, as `openssl ts -verify` asks, and an attribute that names others leaves out none of the path below the anchor,
+  which `openssl ts -verify` does not ask; pq-scitt 0.6.0 checks both, 0.5.0 read the first name only.
 - Changed: certificates, CRLs, requests and public keys in DER are recognised by their shape (SPEC §1.1 rule 5), no more by
   what the installed `cryptography` can load: more is refused, whatever the algorithm, and an RSAPublicKey is named; one
   whose modulus is under 1 024 bits, which 0.1.x refused when the installed library loaded it, is no more refused (an
