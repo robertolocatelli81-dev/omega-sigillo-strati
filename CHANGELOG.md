@@ -15,7 +15,7 @@ vectors have not changed.
 - Security: an Ed25519 public key of mixed order (outside the subgroup of order L) is `BAD_KEYS`, and an Ed25519 `R` of small
   order is not valid. With such a key, or with an `R` outside the subgroup under a good key, the owner of the key could make
   one seal that the Python verifier refused and the JavaScript one of this repository accepted. Someone without the private
-  key could not make a seal with it. The check is the one of omega-nucleo-comune 0.10.0, copied in
+  key could not make a seal with it. The check is the one of omega-nucleo-comune 0.11.0, copied in
   `src/sigillo_strati/_nucleo`. Tests: `vectors/oss-0.2.0.json`, read by both verifiers.
 - `interop/js` refuses the same keys and the same `R`; for a small-order key it now answers `BAD_KEYS`, before
   `LAYER_INVALID`. It verifies the seal
