@@ -9,6 +9,6 @@
   "scripts": { "test": "node verify.mjs ../../vectors/oss-0.1.0.json ../../vectors/oss-0.2.0.json" },
   "dependencies": {
     "@noble/curves": "2.5.0",
-    "@noble/post-quantum": "0.8.0"
+    "@noble/post-quantum": "0.8.1"
   }
 }
