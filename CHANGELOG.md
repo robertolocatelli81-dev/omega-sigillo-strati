@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased): a seal with a proof of time
+## 0.2.0 (2026-12-30): a seal with a proof of time
 
 The first version meant for a release. Seals, key files, JWS and COSE forms of 0.1.0 (never released, on the default
 branch since December 2026) are read and written as before: the version they carry stays `0.1.0`, and the published

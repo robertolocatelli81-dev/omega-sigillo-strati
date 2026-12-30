@@ -1,6 +1,6 @@
 # omega-sigillo-strati — Layered Bound Seal (LBS), specification v0.2.0
 
-Status: draft of this repository, 2026-12-29. v0.2.0 adds the stamped seal of §10; seals, key files and containers are
+Status: draft of this repository, 2026-12-30. v0.2.0 adds the stamped seal of §10; seals, key files and containers are
 those of v0.1.0, and the version they carry stays `0.1.0`. v0.2.0 refuses more: an Ed25519 key of mixed order (§6), an
 Ed25519 `R` of small order (§7; an `R` that is not canonical was refused before too, by the libraries, and is now a rule), JSON nested deeper than 512 levels (§6), more forms of keys and certificates as content (§1.1), a CBOR map
 key that is not an integer or a text, a COSE `crit` outside the protected header (§8.2). Not an IETF or NIST document. The native format is OURS and therefore
@@ -266,7 +266,7 @@ Verification, with the trust anchors of the TSA (PEM) given by the verifier:
    clock of the check: else `TIME_INVALID`. The signing-certificate attributes (RFC 2634 §5.4 as updated by RFC 5035), both when
    both are there, name the signer's certificate first, and every other certificate they name is one of the chain, as
    `openssl ts -verify` asks; an attribute that names others names every certificate of the chain below the anchor
-   (RFC 5035 §3), which `openssl ts -verify` does not ask: else `TIME_INVALID`. Anchors that are not
+   (RFC 5035 §3 and §5, as pq-scitt 0.6.0 reads them), which `openssl ts -verify` does not ask: else `TIME_INVALID`. Anchors that are not
    readable PEM certificates: `BAD_ANCHORS`. The token and its path follow rule 6 of `docs/TIMESTAMP.md` of pq-scitt
    0.6.0, which does this check. A clock given by the caller that is not an integer of seconds from 1970 to 9999: `MALFORMED_INPUT`;
 4. a stamped seal verified without anchors: `TIME_NOT_CHECKED`, and a seal without a stamp verified with anchors:

@@ -172,7 +172,7 @@ class TestStamp(unittest.TestCase):
 
     def test_every_certificate_named_is_of_the_path(self):
         """RFC 5035: the names after the signer's limit the path. pq-scitt 0.5.0 read the first alone; `openssl ts -verify`
-        refuses the tokens refused here."""
+        refuses the tokens refused here, but a list that leaves out an issuer of the path, (tsa, ca), which it accepts."""
         sub = T.certificato("test sub", self.ca, ca=True)
         tsa = T.certificato("test TSA 2", sub)
         stranger = T.certificato("stranger", ca=True)
@@ -218,7 +218,7 @@ class TestStamp(unittest.TestCase):
             finally:
                 setattr(timestamp, name, value)
         import pq_scitt
-        for other in ("0.5.0", "0.6.1", "", None):
+        for other in ("0.5.0", "0.6.1", "0.6.0rc1", "0.6.0.post1", " 0.6.0", "", None):
             with mock.patch.object(pq_scitt, "__version__", other):
                 self.assertEqual(self.outcome(blob), "BACKEND_UNAVAILABLE", other)
         self.assertEqual(self.outcome(blob), "OK")
