@@ -218,7 +218,7 @@ class TestStamp(unittest.TestCase):
             finally:
                 setattr(timestamp, name, value)
         import pq_scitt
-        for other in ("0.5.0", "0.6.1", "0.6.0rc1", "0.6.0.post1", " 0.6.0", "", None):
+        for other in ("0.5.0", "0.6.0", "0.7.2", "0.7.1rc1", "0.7.1.post1", " 0.7.1", "", None):
             with mock.patch.object(pq_scitt, "__version__", other):
                 self.assertEqual(self.outcome(blob), "BACKEND_UNAVAILABLE", other)
         self.assertEqual(self.outcome(blob), "OK")

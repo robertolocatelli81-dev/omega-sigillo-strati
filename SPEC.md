@@ -266,9 +266,9 @@ Verification, with the trust anchors of the TSA (PEM) given by the verifier:
    clock of the check: else `TIME_INVALID`. The signing-certificate attributes (RFC 2634 §5.4 as updated by RFC 5035), both when
    both are there, name the signer's certificate first, and every other certificate they name is one of the chain, as
    `openssl ts -verify` asks; an attribute that names others names every certificate of the chain below the anchor
-   (RFC 5035 §3 and §5, as pq-scitt 0.6.0 reads them), which `openssl ts -verify` does not ask: else `TIME_INVALID`. Anchors that are not
+   (RFC 5035 §3 and §5, as pq-scitt 0.7.1 reads them), which `openssl ts -verify` does not ask: else `TIME_INVALID`. Anchors that are not
    readable PEM certificates: `BAD_ANCHORS`. The token and its path follow rule 6 of `docs/TIMESTAMP.md` of pq-scitt
-   0.6.0, which does this check. A clock given by the caller that is not an integer of seconds from 1970 to 9999: `MALFORMED_INPUT`;
+   0.7.1, which does this check. A clock given by the caller that is not an integer of seconds from 1970 to 9999: `MALFORMED_INPUT`;
 4. a stamped seal verified without anchors: `TIME_NOT_CHECKED`, and a seal without a stamp verified with anchors:
    `TIME_MISSING`. Neither is "valid". Without pq-scitt installed: `BACKEND_UNAVAILABLE`. An implementation that does not
    read tokens, as `interop/js`, does steps 1 and 2 and answers `TIME_NOT_CHECKED`, never `OK`.

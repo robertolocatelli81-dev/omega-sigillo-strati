@@ -14,6 +14,7 @@ import subprocess
 import sys
 
 from . import __version__
+from ._nucleo.arguments import KEY_AS_ARGUMENT, private_keys
 from ._nucleo.files import ReadRefused, read_regular
 from .containers import sign_cose, sign_jws, verify_cose, verify_jws
 from .core import PROFILE_ID, Result, SealError, generate, load_keys, load_public_keys, sign
@@ -191,6 +192,9 @@ def main(argv=None) -> int:
         if hasattr(st, "reconfigure"):
             st.reconfigure(encoding="utf-8")
     argv = sys.argv[1:] if argv is None else list(argv)
+    if private_keys(argv):   # before every line below: each can repeat an argument
+        print(f"sigillo: {KEY_AS_ARGUMENT}", file=sys.stderr)
+        return EXIT_MALFORMED
     names = [t.partition("=")[0] for t in argv if t.startswith("--")]
     twice = sorted({n for n in names if names.count(n) > 1})
     if twice:   # argparse keeps the last one in silence: --public A --public B

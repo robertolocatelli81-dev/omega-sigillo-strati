@@ -3,8 +3,8 @@ Copyright 2026 Roberto Locatelli
 
 Licensed under the Apache License, Version 2.0 (LICENSE). The licence choice can be changed by the author.
 
-src/sigillo_strati/_nucleo/ is omega-nucleo-comune v0.11.0 (https://github.com/robertolocatelli81-dev/omega-nucleo-comune,
-commit 22a86ad, same author), Apache-2.0, copied unmodified by its nucleo_sync.py with NUCLEO_MANIFEST.json (the sha256 of
+src/sigillo_strati/_nucleo/ is omega-nucleo-comune v0.11.2 (https://github.com/robertolocatelli81-dev/omega-nucleo-comune,
+commit 4362d25, same author), Apache-2.0, copied unmodified by its nucleo_sync.py with NUCLEO_MANIFEST.json (the sha256 of
 each file) and its own LICENSE and NOTICE.
 
 This product uses, without copying their code into this repository:
@@ -14,7 +14,7 @@ This product uses, without copying their code into this repository:
 - slh-dsa 0.2.5 (https://github.com/colinxu2020/slhdsa), LGPL-3.0-or-later: SLH-DSA (FIPS 205), pure Python.
   OPTIONAL dependency (extra "lungo"), installed separately by the user, imported unmodified; not distributed here.
   Licence read on 2026-12-11 (package METADATA).
-- pq-scitt 0.6.0 (https://github.com/robertolocatelli81-dev/pq-scitt), Apache-2.0, same author: reads and verifies the
+- pq-scitt 0.7.1 (https://github.com/robertolocatelli81-dev/pq-scitt), Apache-2.0, same author: reads and verifies the
   RFC 3161 tokens. OPTIONAL dependency (extra "time"), not distributed here; tests/tsa_locale.py is a copy of its test
   authority. The release and PyPI workflows and requirements/build.txt come from the same repository.
 - liboqs (https://github.com/open-quantum-safe/liboqs), MIT, Copyright (c) 2016-2024 The Open Quantum Safe project

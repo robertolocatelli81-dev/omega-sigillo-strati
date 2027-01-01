@@ -28,7 +28,11 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519, mldsa  # noqa
 
 import sigillo_strati as OSS  # noqa: E402
 from sigillo_strati import core as C  # noqa: E402
+from sigillo_strati._nucleo.arguments import KEY_AS_ARGUMENT, private_keys  # noqa: E402
 
+if private_keys(sys.argv[1:]):
+    print(KEY_AS_ARGUMENT, file=sys.stderr)
+    sys.exit(2)
 TMP, OUT = sys.argv[1], sys.argv[2]
 QUICK = os.environ.get("BENCH_QUICK") == "1"
 RNG = os.urandom

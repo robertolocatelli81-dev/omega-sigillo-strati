@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1 (2027-01-01)
+
+- Security: a private key given to `sigillo` by mistake as an argument, in the place of a file's name, of a value or of a subcommand, was
+  repeated in the error, so on the screen and in the log of a CI; 0.2.0 has the defect. Now it is a usage error, exit 2, nothing is read or
+  written and the key is not repeated. The form of a key: a PEM, 43 or more hexadecimal or base64 digits, a list of 31 or more bytes, a secret
+  seed of Stellar; what is not recognised is in the README. A name with that form that is not there is refused too; for a file write `./` before it.
+- The same for the programs of this repository: `interop/js/verify.mjs`, `tools/` and `bench/`. `tools/make_vectors.py` and
+  `tools/make_refusals.py` wrote a file with the key as its name.
+- `src/sigillo_strati/_nucleo` is omega-nucleo-comune 0.11.2, with its `arguments.py`. Seals and the other exit codes do not change, nor do the
+  verdicts, but on a Python without the C module of `json`, up to 3.11: there a key file or a JWS with a digit that is not 0-9 or an escape as
+  `\u+061`, which is not JSON (RFC 8259), was read; now it is `BAD_KEYS` or `MALFORMED_JWS`, as it was on every other Python.
+- The extra `time` is pq-scitt 0.7.1 (was 0.6.0): with another version, 0.6.0 too, a stamped seal is `BACKEND_UNAVAILABLE`, so install the extra again.
+- CI: the release build runs at every push, without the release, so a bad pin of its tools is seen before a tag.
+
 ## 0.2.0 (2026-12-30): a seal with a proof of time
 
 The first version meant for a release. Seals, key files, JWS and COSE forms of 0.1.0 (never released, on the default

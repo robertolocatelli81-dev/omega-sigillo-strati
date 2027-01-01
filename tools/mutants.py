@@ -13,6 +13,9 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from sigillo_strati._nucleo.arguments import KEY_AS_ARGUMENT, private_keys  # noqa: E402
+
 CORE, CONT, CBOR, CLI, STAMP = (f"src/sigillo_strati/{f}.py" for f in ("core", "containers", "cbor", "cli", "stamp"))
 STRIP = '    if sorted(seen) != sorted(algs):'
 # (id, file, old, new, occurrence (0-based), what it breaks)
@@ -97,6 +100,7 @@ MUTANTS = [
     ("M72", CORE, 'while i < top[2] and len(m) < 4:', 'while i < top[2] and len(m) < 3:', 0, "a fourth member is not seen"),
     ("M73", CORE, 'if not 1 <= k <= 4 or v + k > end:', 'if not 1 <= k <= 5 or v + k > end:', 0, "DER: bound of the length"),
     ("M74", CORE, ', parse_int=float)', ')', 0, "a long integer hides a JWK"),
+    ("M75", CLI, 'if private_keys(argv):', 'if False:', 0, "a private key as an argument is repeated"),
 ]
 # interop/js/lbs.mjs: here the run of tools/differential.py must see it (needs node and npm ci in interop/js)
 JS = "interop/js/lbs.mjs"
@@ -164,7 +168,7 @@ def main(tmp, out=None):
     assert os.path.isdir(tmp) and not os.listdir(tmp), "give an empty temp dir"
     res = {"python": sys.version.split()[0], "mutants": []}
     base = os.path.join(tmp, "control")
-    shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__", "bench"))
+    shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__"))
     rc, sec, last = run_suite(base)
     res["control_unmutated"] = {"rc": rc, "seconds": sec, "last": last}
     print(f"control (unmutated): rc={rc} {last} {sec}s")
@@ -177,7 +181,7 @@ def main(tmp, out=None):
     killed = 0
     for m in MUTANTS + JS_MUTANTS:
         base = os.path.join(tmp, m[0])
-        shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__", "bench"))
+        shutil.copytree(ROOT, base, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__"))
         apply(base, m)
         rc, sec, last = run_suite(base, js=m[1] == JS)
         k = rc != 0
@@ -193,4 +197,7 @@ def main(tmp, out=None):
 
 
 if __name__ == "__main__":
+    if private_keys(sys.argv[1:]):
+        print(KEY_AS_ARGUMENT, file=sys.stderr)
+        sys.exit(2)
     sys.exit(main(*sys.argv[1:]))

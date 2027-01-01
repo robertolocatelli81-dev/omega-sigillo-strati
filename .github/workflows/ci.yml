@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: robertolocatelli81-dev/omega-nucleo-comune
-          ref: 22a86adf84eef32e36aa0783f6d9dd6cd6a0a8ae # v0.11.0
+          ref: 4362d25f81b3e345cb03b87065a21686877303db # v0.11.2
           path: .nucleo
           persist-credentials: false
       - name: the copy of omega-nucleo-comune is the published one
@@ -183,6 +183,13 @@ jobs:
         working-directory: interop/js
         shell: bash
         run: rc=0; node verify.mjs || rc=$?; [ "$rc" = 2 ]
+      - name: a private key as an argument is a usage error (exit 2) and is not repeated
+        working-directory: interop/js
+        shell: bash
+        run: |
+          k=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))'); rc=0
+          node verify.mjs "$k" > ../../key.log 2>&1 || rc=$?
+          [ "$rc" = 2 ]; grep -q "form of a private key" ../../key.log; ! grep -q "${k:0:20}" ../../key.log
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"

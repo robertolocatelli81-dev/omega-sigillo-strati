@@ -13,7 +13,7 @@ from .core import BackendUnavailable, Result, SealError, _data, binding, load_pu
 
 MAGIC_STAMPED = b"OST\x01"
 MAX_TOKEN = 1 << 20
-PQ_SCITT = "0.6.0"   # the version of pyproject.toml: private functions are used, and 0.5.0 read only the first certificate a token names
+PQ_SCITT = "0.7.1"   # the version of pyproject.toml: private functions are used, and 0.5.0 read only the first certificate a token names
 _PRIVATE = ("_verifica", "_giorno")
 MAX_AHEAD = 300   # seconds the TSA's clock may be ahead of this one
 

@@ -16,9 +16,11 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WAYS = ("as released", "without the check of R", "with json.loads", "without both")
 
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from sigillo_strati._nucleo.arguments import KEY_AS_ARGUMENT, private_keys  # noqa: E402
+
 
 def one(way: str) -> float:
-    sys.path.insert(0, os.path.join(ROOT, "src"))
     from sigillo_strati import core as C, generate, sign, verify
     keys, data = generate("medio"), os.urandom(1024)
     seal = sign(data, keys)
@@ -36,6 +38,9 @@ def one(way: str) -> float:
 
 
 if __name__ == "__main__":
+    if private_keys(sys.argv[1:]):
+        print(KEY_AS_ARGUMENT, file=sys.stderr)
+        sys.exit(2)
     if len(sys.argv) == 3 and sys.argv[1] == "--one":
         print(one(sys.argv[2]))
         sys.exit(0)

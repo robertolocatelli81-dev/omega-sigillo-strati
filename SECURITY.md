@@ -13,7 +13,7 @@ it should not be; content that SPEC §1.1 refuses (certificates, keys) and that 
 
 There is no bug bounty.
 
-Supported versions: the latest commit of the default branch (no release has been tagged yet).
+Supported versions: the latest release.
 
 Platforms in the CI (`.github/workflows/ci.yml`): Linux x64 and ARM64 and Windows x64 with Python 3.10 to
 3.14, macOS ARM and Intel with 3.10 and 3.14, Windows ARM64 with 3.11 and 3.14, with and without the optional parts (SLH-DSA, time-stamp); liboqs built from source on the same systems.

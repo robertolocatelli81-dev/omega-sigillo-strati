@@ -6,11 +6,13 @@
 //        {"form": "native"|"jws"|"cose", "data": hex, "seal": hex, "keys": hex of the public key file}
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { KEY_AS_ARGUMENT, privateKeyArgument } from './arguments.mjs';
 import { binding, verifyCOSE, verifyJWS, verifyNative, verifyStamped } from './lbs.mjs';
 
 const hex = (s) => Uint8Array.from(Buffer.from(s, 'hex'));
 const forms = { native: verifyStamped, jws: verifyJWS, cose: verifyCOSE };
 const files = process.argv.slice(2);
+if (privateKeyArgument(files, [])) { console.error(KEY_AS_ARGUMENT); process.exit(2); }
 if (files[0] === '--cases') {
   for await (const line of createInterface({ input: process.stdin })) {
     const c = JSON.parse(line);

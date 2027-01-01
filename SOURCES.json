@@ -40,8 +40,8 @@
       "id": "pq-scitt",
       "kind": "pypi",
       "ref": "pq-scitt",
-      "pinned": "0.6.0",
-      "why": "the RFC 3161 token check of the stamped seal, extra time (pyproject.toml pins ==0.6.0, SPEC section 10)"
+      "pinned": "0.7.1",
+      "why": "the RFC 3161 token check of the stamped seal, extra time (pyproject.toml pins ==0.7.1, SPEC section 10)"
     },
     {
       "id": "cose-slh-dsa",
@@ -55,7 +55,7 @@
       "kind": "github-commit",
       "ref": "robertolocatelli81-dev/omega-nucleo-comune@main:fonti.py",
       "pinned": "54c9b0f1bf1ed5dd932e18fae29867f317f7cdbc",
-      "why": "this check itself: the last commit that changed fonti.py (.github/workflows/sources-drift.yml checks the file out at the tag v0.11.0, 22a86ad, where it is the same)"
+      "why": "this check itself: the last commit that changed fonti.py (.github/workflows/sources-drift.yml checks the file out at the tag v0.11.2, 4362d25, where it is the same)"
     }
   ]
 }

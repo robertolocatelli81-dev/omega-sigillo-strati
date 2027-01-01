@@ -1,6 +1,7 @@
 name: release
 on:
-  push:
+  push:   # on a branch the build alone, so that a bad pin of requirements/build.txt is seen before a tag
+    branches: ["**"]
     tags: ["v*"]
 permissions:
   contents: read
@@ -26,6 +27,7 @@ jobs:
           if-no-files-found: error
   attest:
     needs: build
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:
       id-token: write
@@ -40,6 +42,7 @@ jobs:
           subject-path: "dist/*.whl, dist/*.tar.gz, dist/SHA256SUMS"
   release:
     needs: attest
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 from sigillo_strati import cbor, containers as K, core as C  # noqa: E402
 from sigillo_strati._nucleo import ed25519_order as E  # noqa: E402
+from sigillo_strati._nucleo.arguments import KEY_AS_ARGUMENT, private_keys  # noqa: E402
 from sigillo_strati.stamp import MAGIC_STAMPED, verify_stamped  # noqa: E402
 
 DATA = b"OSS test vector 0.2.0: not a real document"
@@ -112,4 +113,7 @@ def main(path):
 
 
 if __name__ == "__main__":
+    if private_keys(sys.argv[1:]):
+        print(KEY_AS_ARGUMENT, file=sys.stderr)
+        sys.exit(2)
     main(sys.argv[1])

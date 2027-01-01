@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omega-sigillo-strati"
-version = "0.2.0"
+version = "0.2.1"
 description = "Layered bound seal over data: Ed25519 + ML-DSA (+ SLH-DSA), all bound to every public key, valid only if every layer verifies"
 readme = "README.md"
 license = "Apache-2.0"
@@ -20,7 +20,7 @@ classifiers = [
 
 [project.optional-dependencies]
 lungo = ["slh-dsa==0.2.5"]
-time = ["pq-scitt==0.6.0"]
+time = ["pq-scitt==0.7.1"]
 
 [project.scripts]
 sigillo = "sigillo_strati.cli:main"

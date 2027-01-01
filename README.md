@@ -29,7 +29,7 @@ A seal says who signed, not when. With the reply of an RFC 3161 time-stamping au
 keys are shown to have existed by that time (SPEC §10), and that stays true if an algorithm of the seal falls later:
 
 ```bash
-pip install ".[time]"              # pq-scitt 0.6.0 reads and checks the token, offline
+pip install ".[time]"              # pq-scitt 0.7.1 reads and checks the token, offline
 sigillo time-request --public pub.json --in invoice.txt --seal invoice.oss --out invoice.tsq
 curl -H 'Content-Type: application/timestamp-query' --data-binary @invoice.tsq "$TSA_URL" -o invoice.tsr
 sigillo time-attach --public pub.json --in invoice.txt --seal invoice.oss --reply invoice.tsr --tsa-ca tsa-root.pem --out invoice.ost
@@ -53,7 +53,11 @@ r = verify_stamped(data, stamped, keys.public, open("tsa-root.pem", "rb").read()
 
 Exit codes: 0 valid, 1 not valid, 2 malformed input, 74 check not executable (optional library missing, a time-stamp not checked, a
 `cryptography` without ML-DSA, a file that exists but cannot be read or written, or any other failure such as out of
-memory: a crash is never reported as "not valid").
+memory: a crash is never reported as "not valid"). An argument with the form of a private key is a usage error, exit 2: nothing is read
+or written and it is not repeated. For a file whose name has that form (43 or more letters, digits, `_` or `-` in a row) write `./` before it.
+Not always recognised, and then repeated as before: a secret shorter than 43 characters; a key with an extension (`KEY.json`); a key that is the
+whole name of a file in a folder that is there; a hexadecimal key after a `/`; a seed of Stellar after a `/` or a `-`; the other cases are in the README
+of omega-nucleo-comune 0.11.2. The shell and its history have seen the key all the same: replace it.
 
 ## Profiles
 
@@ -136,11 +140,11 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 
 ## What is verified, and how
 
-- 144 Python tests with both SLH-DSA backends and pq-scitt, none skipped (142 without liboqs, 8 of them skipped; 138
-  with `cryptography` alone, 22 of them skipped; counted 2026-12-30), unit + generative (every truncation, every value
+- 149 Python tests with both SLH-DSA backends and pq-scitt, none skipped (147 without liboqs, 8 of them skipped; 143
+  with `cryptography` alone, 22 of them skipped; counted 2027-01-01), unit + generative (every truncation, every value
   of every header byte, random bit flips, layer removal/duplication/swap/transplant, key substitution, profile
-  downgrade, key-file mutations at every level, JWS/COSE structure mutations, CBOR round trips). Mutation run: **100 of
-  100 mutants killed**, 31 of them in `interop/js/lbs.mjs` (`tools/mutants.py`, result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51
+  downgrade, key-file mutations at every level, JWS/COSE structure mutations, CBOR round trips). Mutation run of 2027-01-01: **101 of
+  101 mutants killed**, 31 of them in `interop/js/lbs.mjs` (`tools/mutants.py`, result in `tools/mutants_result.json`); the review of 2026-12-11 ran 51
   more mutants by hand: the 9 that survived for lack of a test now have one (`tests/test_review_20261211.py`), 3 are
   equivalent; the review of 2026-12-12 ran 30 more on the liboqs lines and on its own fixes: the 9 that survived now
   have a test (`tests/test_review_20261212.py`), none is left alive.
@@ -156,7 +160,7 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
   (5f5d7f5) gave another code on 3 563 of 8 064, and `OK` or `TIME_NOT_CHECKED` on 909 that Python refuses. The CI
   runs it at every push, with one fixed seed and one new. Generated cases are a sample: they do not prove that no
   input is left on which the two differ.
-- Run on macOS ARM64 (2026-12-30): Python 3.10 to 3.14, with `cryptography` alone, with slh-dsa and pq-scitt 0.6.0, and
+- Run on macOS ARM64 (2027-01-01): Python 3.10 to 3.14, with `cryptography` alone, with slh-dsa and pq-scitt 0.7.1, and
   with liboqs 0.17.0 too; on Linux x86_64 (2026-12-29, with pq-scitt 0.5.0): Python 3.10 and 3.13 with liboqs 0.17.0
   (built with SLH-DSA-SHA2-128s only), slh-dsa and pq-scitt.
 - Version 0.1.0, run locally on Linux x86_64 (2026-12-12): Python 3.10, 3.11, 3.13 and 3.14 with liboqs 0.16.0 and slh-dsa,
@@ -198,7 +202,7 @@ move that layer, and then only the Ed25519 layer (and the SLH-DSA layer in `lung
 - The time of a stamped seal rests on the TSA, whose signature is classical (RSA, for the DigiCert one tried). Its
   certificates are not checked for revocation, and a stamp is not renewed. The JWS and COSE forms carry no stamp, and the
   JavaScript verifier does not read the token: for a stamped seal whose seal is valid it answers `TIME_NOT_CHECKED`.
-- The token is checked by private functions of pq-scitt 0.6.0: with any other version installed the answer is
+- The token is checked by private functions of pq-scitt 0.7.1: with any other version installed the answer is
   `BACKEND_UNAVAILABLE`.
 
 Licence: Apache-2.0 (see LICENSE, NOTICE).

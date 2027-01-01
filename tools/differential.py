@@ -24,6 +24,7 @@ sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(ROOT, "tools")]
 import make_refusals as M  # noqa: E402
 
 from sigillo_strati import cbor, containers as K, core as C  # noqa: E402
+from sigillo_strati._nucleo.arguments import KEY_AS_ARGUMENT, private_keys  # noqa: E402
 from sigillo_strati._nucleo.programs import which_absolute  # noqa: E402
 from sigillo_strati.stamp import verify_stamped  # noqa: E402
 
@@ -429,4 +430,7 @@ def main(count=6000, seed=1, program=os.path.join(ROOT, "interop", "js", "verify
 
 
 if __name__ == "__main__":
+    if private_keys(sys.argv[1:]):
+        print(KEY_AS_ARGUMENT, file=sys.stderr)
+        sys.exit(2)
     sys.exit(main(*sys.argv[1:]))
